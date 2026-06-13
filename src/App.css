@@ -1,3 +1,4 @@
+/* ---- 全局重置 ---- */
 * {
   margin: 0;
   padding: 0;
@@ -5,15 +6,110 @@
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #1a1a2e;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: #12122a;
   color: #eee;
   min-height: 100vh;
 }
+
+/* ---- App 整体布局 ---- */
 
 .app {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: 1rem 1.5rem 2rem;
+  gap: 0.8rem;
+}
+
+/* ---- 标题栏 ---- */
+
+.app-header {
+  text-align: center;
+  padding: 0.5rem 0;
+}
+
+.app-header h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #7788ff, #ff6688);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.app-subtitle {
+  font-size: 0.85rem;
+  color: #777;
+  margin-top: 0.25rem;
+}
+
+/* ---- 主内容区 ---- */
+
+.app-main {
+  display: flex;
+  gap: 1.2rem;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  max-width: 1200px;
+  flex-wrap: wrap;
+}
+
+.canvas-section {
+  flex-shrink: 0;
+}
+
+.log-section {
+  flex: 1;
+  min-width: 320px;
+  max-width: 400px;
+}
+
+/* ---- 底部 ---- */
+
+.app-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.interim-text {
+  font-size: 0.95rem;
+  color: #aaa;
+  font-style: italic;
+  min-height: 1.4rem;
+  padding: 0.3rem 0.8rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+  max-width: 500px;
+}
+
+.final-text {
+  font-size: 0.9rem;
+  color: #ccc;
+  padding: 0.3rem 0.8rem;
+}
+
+/* ---- 响应式 ---- */
+
+@media (max-width: 900px) {
+  .app-main {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .log-section {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .canvas-section .drawing-canvas {
+    max-width: 100%;
+    height: auto;
+  }
 }
