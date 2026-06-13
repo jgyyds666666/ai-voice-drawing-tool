@@ -81,6 +81,7 @@ export function useSpeechRecognition(): SpeechRecognitionResult {
   const [supported] = useState(() => isSpeechSupported())
 
   const recognitionRef = useRef<ISpeechRecognition | null>(null)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const start = useCallback(() => {
     if (!supported) {
@@ -88,6 +89,11 @@ export function useSpeechRecognition(): SpeechRecognitionResult {
       return
     }
 
+    // 清除之前的超时和错误
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
     setError(null)
     setTranscript('')
     setInterim('')
@@ -96,11 +102,28 @@ export function useSpeechRecognition(): SpeechRecognitionResult {
     const rec = createRecognition()
     if (!rec) return
 
+    // 设置 10 秒无结果超时（防止网络不通时僵住）
+    let hasResult = false
+
     rec.onstart = () => {
       setIsListening(true)
+      // 10 秒后如果还没有任何结果（interim 或 final），判定为网络问题
+      timeoutRef.current = setTimeout(() => {
+        if (!hasResult && recognitionRef.current === rec) {
+          setError('语音识别超时：未收到服务器响应，可能是网络不通。请检查网络或使用代理。')
+          try { rec.abort() } catch { /* ignore */ }
+          setIsListening(false)
+        }
+      }, 10000)
     }
 
     rec.onresult = (event: SpeechRecognitionEvent) => {
+      hasResult = true // 收到结果 → 服务器可达
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+
       let finalText = ''
       let interimText = ''
 
@@ -125,15 +148,48 @@ export function useSpeechRecognition(): SpeechRecognitionResult {
       // 'no-speech' 不算错误，用户可能只是没说话
       if (event.error === 'no-speech') {
         setTranscript('')
-      } else if (event.error === 'aborted') {
-        // 用户取消，忽略
-      } else {
-        setError(`语音识别错误: ${event.message || event.error}`)
+        setIsListening(false)
+        return
       }
+      if (event.error === 'aborted') {
+        // 用户主动取消，忽略
+        setIsListening(false)
+        return
+      }
+      // 'network' 错误：Google 语音服务器不可达（常见于国内网络环境）
+      if (event.error === 'network') {
+        setError('语音识别网络失败：Google 语音服务器不可达。请检查网络连接，或使用 VPN/代理。可尝试在 Chrome 地址栏访问 chrome://settings/ privacy 检查语音服务设置。')
+        setIsListening(false)
+        return
+      }
+      // 'not-allowed'：用户拒绝了麦克风权限
+      if (event.error === 'not-allowed') {
+        setError('麦克风权限被拒绝。请在浏览器设置中允许访问麦克风后刷新页面。')
+        setIsListening(false)
+        return
+      }
+      // 'audio-capture'：找不到音频输入设备
+      if (event.error === 'audio-capture') {
+        setError('未检测到麦克风设备。请确认电脑已连接麦克风。')
+        setIsListening(false)
+        return
+      }
+      // 'service-not-allowed'：浏览器不允许使用语音服务
+      if (event.error === 'service-not-allowed') {
+        setError('浏览器阻止了语音识别服务。请使用 Chrome 或 Edge，并在设置中允许语音服务。')
+        setIsListening(false)
+        return
+      }
+      // 其他未知错误
+      setError(`语音识别错误 [${event.error}]: ${event.message || '未知错误'}`)
       setIsListening(false)
     }
 
     rec.onend = () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
       setIsListening(false)
     }
 
@@ -147,10 +203,18 @@ export function useSpeechRecognition(): SpeechRecognitionResult {
   }, [supported])
 
   const stop = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
     recognitionRef.current?.stop()
   }, [])
 
   const abort = useCallback(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
     recognitionRef.current?.abort()
     setIsListening(false)
     setInterim('')
