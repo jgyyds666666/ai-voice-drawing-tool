@@ -182,7 +182,7 @@ function executeDrawAction(
       const h = size * (Math.sqrt(3) / 2) // 等边三角形高度
 
       const triangle = new fabric.Triangle({
-        left: tx,
+        left: tx - size / 2,
         top: ty - h / 2,
         width: size,
         height: h,
@@ -219,8 +219,8 @@ function executeDrawAction(
       const ry = p.ry ?? Math.round(DEFAULT_DRAW_PARAMS.size * 0.35)
 
       const ellipse = new fabric.Ellipse({
-        left: cx,
-        top: cy,
+        left: cx - rx,
+        top: cy - ry,
         rx,
         ry,
         fill: color,
@@ -262,6 +262,8 @@ function executeDrawAction(
       const polygon = new fabric.Path(pathData, {
         left: cx,
         top: cy,
+        originX: 'center',
+        originY: 'center',
         fill: color,
         stroke: '#222',
         strokeWidth,
@@ -302,6 +304,8 @@ function executeDrawAction(
         const pathObj = new fabric.Path(pathData, {
           left: px,
           top: py,
+          originX: 'center',
+          originY: 'center',
           fill: color,
           stroke: '#222',
           strokeWidth,

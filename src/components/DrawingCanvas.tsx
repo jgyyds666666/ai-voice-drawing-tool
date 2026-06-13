@@ -32,6 +32,8 @@ export function DrawingCanvas({
   const canvasElRef = useRef<HTMLCanvasElement | null>(null)
   const { canvasRef, initCanvas, isReady, canvasState, execCommands } = useCanvas()
   const [isExecuting, setIsExecuting] = useState(false)
+  const [streamCount, setStreamCount] = useState(0)     // 流式已绘制计数
+  const [canvasPulse, setCanvasPulse] = useState(false)  // 画布脉冲动画
   // 防止 strict mode 下 effect 重复执行
   const lastProcessedRef = useRef<string>('')
   // 流式状态：追踪是否为流的第一个指令（第一个指令需要 autoClear）
@@ -67,6 +69,7 @@ export function DrawingCanvas({
 
     // 批量指令到达时重置流状态
     streamStartedRef.current = false
+    setStreamCount(0)
 
     setIsExecuting(true)
 
@@ -84,8 +87,12 @@ export function DrawingCanvas({
     const isFirst = streamIsFirstRef.current
     streamIsFirstRef.current = false
 
-    execCommands(batch, { autoClear: isFirst })
-    // 渲染完成后由 streamingCommand=null 重置 isExecuting
+    execCommands(batch, { autoClear: isFirst }).then(() => {
+      setStreamCount(prev => prev + batch.length)
+      // 触发画布脉冲动画（让用户看到"有东西正在画"）
+      setCanvasPulse(true)
+      setTimeout(() => setCanvasPulse(false), 200)
+    })
   }, [execCommands])
 
   // ---- 流式模式：streamingCommand（RAF 批处理，合并同帧指令） ----
@@ -102,6 +109,7 @@ export function DrawingCanvas({
       }
       streamIsFirstRef.current = true
       streamStartedRef.current = false
+      setStreamCount(0)
       setIsExecuting(false)
       return
     }
@@ -145,16 +153,25 @@ export function DrawingCanvas({
     <div className="canvas-container" ref={canvasWrapperRef}>
       <canvas
         ref={canvasRef}
-        className="drawing-canvas"
+        className={`drawing-canvas${canvasPulse ? ' canvas-pulse' : ''}`}
         width={800}
         height={600}
       />
 
-      {/* 执行中动画覆盖层 */}
+      {/* 执行中动画覆盖层：进度条 + 计数器 */}
       {isExecuting && (
         <div className="canvas-executing-overlay">
           <div className="executing-spinner" />
-          <span>绘制中...</span>
+          <span>
+            {streamCount > 0
+              ? `流式绘制中... 已画 ${streamCount} 个图形`
+              : '绘制中...'}
+          </span>
+          {streamCount > 0 && (
+            <div className="executing-progress-bar">
+              <div className="executing-progress-fill" />
+            </div>
+          )}
         </div>
       )}
 

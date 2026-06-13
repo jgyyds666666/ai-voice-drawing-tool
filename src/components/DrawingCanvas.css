@@ -124,6 +124,38 @@
   to   { opacity: 1; }
 }
 
+/* ---- 进度条 ---- */
+.executing-progress-bar {
+  width: 180px;
+  height: 4px;
+  background: rgba(108, 124, 255, 0.12);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.executing-progress-fill {
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #6cffff);
+  border-radius: 2px;
+  animation: progressSlide 1.2s ease-in-out infinite;
+}
+
+@keyframes progressSlide {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(266%); }
+}
+
+/* ---- 画布脉冲动画（流式绘图轨迹可见） ---- */
+.drawing-canvas.canvas-pulse {
+  animation: canvasPulse 0.25s ease-out;
+}
+
+@keyframes canvasPulse {
+  0%   { filter: brightness(1.15) drop-shadow(0 0 8px rgba(108,124,255,0.3)); }
+  100% { filter: brightness(1) drop-shadow(0 0 0px transparent); }
+}
+
 /* ---- 小屏适配 ---- */
 @media (max-height: 800px) {
   .drawing-canvas {
