@@ -91,14 +91,15 @@ function cleanCommand(cmd: Record<string, unknown>): DrawingCommand | null {
 
   if (cmd.action === 'draw') {
     const target = cmd.target as string
-    if (!['circle', 'rectangle', 'line', 'triangle'].includes(target)) return null
+    const VALID_SHAPES = ['circle','rectangle','line','triangle','ellipse','star','polygon','text','path']
+    if (!VALID_SHAPES.includes(target)) return null
     const params = (typeof cmd.params === 'object' && cmd.params !== null
       ? cmd.params
       : {}) as Record<string, unknown>
 
     const drawCmd: DrawingCommand = {
       action: 'draw',
-      target: target as 'circle' | 'rectangle' | 'line' | 'triangle',
+      target: target as 'circle' | 'rectangle' | 'line' | 'triangle' | 'ellipse' | 'star' | 'polygon' | 'text' | 'path',
       params: {
         color: typeof params.color === 'string' ? params.color : undefined,
         x: typeof params.x === 'number' ? params.x : undefined,
@@ -111,6 +112,16 @@ function cleanCommand(cmd: Record<string, unknown>): DrawingCommand | null {
         size: typeof params.size === 'number' ? params.size : undefined,
         strokeWidth: typeof params.strokeWidth === 'number' ? params.strokeWidth : 2,
         label: typeof params.label === 'string' ? params.label : undefined,
+        rx: typeof params.rx === 'number' ? params.rx : undefined,
+        ry: typeof params.ry === 'number' ? params.ry : undefined,
+        numPoints: typeof params.numPoints === 'number' ? params.numPoints : undefined,
+        outerRadius: typeof params.outerRadius === 'number' ? params.outerRadius : undefined,
+        innerRadius: typeof params.innerRadius === 'number' ? params.innerRadius : undefined,
+        sides: typeof params.sides === 'number' ? params.sides : undefined,
+        text: typeof params.text === 'string' ? params.text : undefined,
+        fontSize: typeof params.fontSize === 'number' ? params.fontSize : undefined,
+        fontFamily: typeof params.fontFamily === 'string' ? params.fontFamily : undefined,
+        pathData: typeof params.pathData === 'string' ? params.pathData : undefined,
       },
     }
     return drawCmd
@@ -166,6 +177,7 @@ export async function streamParseWithLLM(
           { role: 'user', content: text },
         ],
         temperature: 0.1,
+        max_tokens: 1024,
         stream: true,
         stream_options: { include_usage: false },
       }),

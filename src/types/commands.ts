@@ -4,7 +4,9 @@
 // ============================================================
 
 /** 支持的形状类型 */
-export type ShapeType = 'circle' | 'rectangle' | 'line' | 'triangle'
+export type ShapeType =
+  | 'circle' | 'rectangle' | 'line' | 'triangle'
+  | 'ellipse' | 'star' | 'polygon' | 'text' | 'path'
 
 /** 画布操作类型 */
 export type CanvasOp = 'clear' | 'undo' | 'setBackground'
@@ -36,6 +38,26 @@ export interface DrawAction {
     strokeWidth?: number
     /** 文本标签（如绘制带文字说明的图形） */
     label?: string
+    /** [ellipse] 水平半径 */
+    rx?: number
+    /** [ellipse] 垂直半径 */
+    ry?: number
+    /** [star] 角的数量，默认 5 */
+    numPoints?: number
+    /** [star] 外半径 */
+    outerRadius?: number
+    /** [star] 内半径，默认 outerRadius * 0.4 */
+    innerRadius?: number
+    /** [polygon] 边数 (3-8) */
+    sides?: number
+    /** [text] 文字内容 */
+    text?: string
+    /** [text] 字号，默认 24 */
+    fontSize?: number
+    /** [text] 字体，默认 Arial */
+    fontFamily?: string
+    /** [path] SVG 路径数据字符串 */
+    pathData?: string
   }
 }
 

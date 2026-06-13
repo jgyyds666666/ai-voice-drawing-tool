@@ -13,8 +13,13 @@ import {
 
 // ---- 关键词词库 ----
 
-/** 形状关键词 → ShapeType */
+/** 形状关键词 → ShapeType（越具体的模式越靠前，避免被通用模式抢先匹配） */
 const SHAPE_PATTERNS: [RegExp, ShapeType][] = [
+  [/椭?圆(?:形)?/, 'ellipse'],                       // "椭圆" must come before circle's "圆"
+  [/五角星|星星|星形|五芒星/, 'star'],
+  [/(\d)边(?:形)?|多边(?:形)?|六边(?:形)?|五边(?:形)?|七边(?:形)?|八边(?:形)?/, 'polygon'],
+  [/文字|写(?:一段|一些|个)?|输入.*文字?/, 'text'],
+  [/路径|心形|月亮|箭头/, 'path'],
   [/圆(?:形)?|圈|圆圈/, 'circle'],
   [/矩形|长方形/, 'rectangle'],
   [/线(?:\s*条)?|直线/, 'line'],
@@ -88,6 +93,161 @@ export function matchKeywords(text: string): ParseResult {
   const trimmed = text.trim()
   if (!trimmed) {
     return { success: false, commands: [], message: '空输入', source: 'keyword' }
+  }
+
+  // ----- 0. 复合对象指令（零延迟快速通道，避免 LLM 调用） -----
+
+  const customColor = extractColor(trimmed)
+  const customSizeFactor = extractSize(trimmed)
+
+  /** 对复合对象指令应用用户指定的颜色/大小覆盖 */
+  function applyCompositeCustom(commands: DrawingCommand[]): DrawingCommand[] {
+    if (!customColor && customSizeFactor === 1.0) return commands
+    return commands.map(cmd => {
+      if (cmd.action !== 'draw') return cmd
+      const p = cmd.params
+      if (customColor) p.color = customColor
+      if (customSizeFactor !== 1.0) {
+        const scale = customSizeFactor
+        if (p.radius !== undefined) p.radius = Math.round(p.radius * scale)
+        if (p.width !== undefined) p.width = Math.round(p.width * scale)
+        if (p.height !== undefined) p.height = Math.round(p.height * scale)
+        if (p.size !== undefined) p.size = Math.round(p.size * scale)
+        if (p.outerRadius !== undefined) p.outerRadius = Math.round(p.outerRadius * scale)
+        if (p.x2 !== undefined && p.x !== undefined) {
+          const dx = p.x2 - p.x
+          p.x2 = p.x + Math.round(dx * scale)
+        }
+        if (p.y2 !== undefined && p.y !== undefined) {
+          const dy = p.y2 - p.y
+          p.y2 = p.y + Math.round(dy * scale)
+        }
+      }
+      return cmd
+    })
+  }
+
+  // House: rectangle body + triangle roof
+  if (/房子|房屋|小屋/.test(trimmed)) {
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'rectangle', params: { color: '#886644', x: 350, y: 280, width: 100, height: 80, strokeWidth: 2 } },
+        { action: 'draw', target: 'triangle', params: { color: '#ff4444', x: 400, y: 240, size: 120, strokeWidth: 2 } },
+      ]),
+      message: `关键词匹配：房子 → 矩形+三角形`,
+      source: 'keyword',
+    }
+  }
+
+  // Tree: rectangle trunk + circle canopy
+  if (/树[木林]?|树木/.test(trimmed)) {
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'rectangle', params: { color: '#886644', x: 385, y: 350, width: 30, height: 80, strokeWidth: 2 } },
+        { action: 'draw', target: 'circle', params: { color: '#44cc44', x: 400, y: 300, radius: 60, strokeWidth: 2 } },
+      ]),
+      message: `关键词匹配：树 → 矩形+圆形`,
+      source: 'keyword',
+    }
+  }
+
+  // Sun: circle + 4 rays
+  if (/太阳|阳光/.test(trimmed)) {
+    const sunColor = customColor ?? '#ffdd44'
+    const scale = customSizeFactor
+    const r = Math.round(50 * scale)
+    const innerR = Math.round(60 * scale)
+    const outerR = Math.round(70 * scale)
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'circle', params: { color: sunColor, x: 400, y: 300, radius: r, strokeWidth: 2 } },
+        { action: 'draw', target: 'line', params: { color: sunColor, x: 400, y: 300 - innerR, x2: 400, y2: 300 - outerR, strokeWidth: 2 } },
+        { action: 'draw', target: 'line', params: { color: sunColor, x: 400, y: 300 + innerR, x2: 400, y2: 300 + outerR, strokeWidth: 2 } },
+        { action: 'draw', target: 'line', params: { color: sunColor, x: 400 - innerR, y: 300, x2: 400 - outerR, y2: 300, strokeWidth: 2 } },
+        { action: 'draw', target: 'line', params: { color: sunColor, x: 400 + innerR, y: 300, x2: 400 + outerR, y2: 300, strokeWidth: 2 } },
+      ]),
+      message: `关键词匹配：太阳 → 圆形+光芒`,
+      source: 'keyword',
+    }
+  }
+
+  // Flower: center + 5 petals
+  if (/花[朵]?|花朵|小花/.test(trimmed)) {
+    const petalColor = customColor ?? '#ff88cc'
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'circle', params: { color: '#ffdd44', x: 400, y: 300, radius: 15, strokeWidth: 1 } },
+        { action: 'draw', target: 'circle', params: { color: petalColor, x: 400, y: 258, radius: 20, strokeWidth: 1 } },
+        { action: 'draw', target: 'circle', params: { color: petalColor, x: 400, y: 342, radius: 20, strokeWidth: 1 } },
+        { action: 'draw', target: 'circle', params: { color: petalColor, x: 358, y: 300, radius: 20, strokeWidth: 1 } },
+        { action: 'draw', target: 'circle', params: { color: petalColor, x: 442, y: 300, radius: 20, strokeWidth: 1 } },
+        { action: 'draw', target: 'circle', params: { color: petalColor, x: 370, y: 265, radius: 20, strokeWidth: 1 } },
+      ]),
+      message: `关键词匹配：花朵 → 6个圆形`,
+      source: 'keyword',
+    }
+  }
+
+  // Snowman: 2 stacked circles
+  if (/雪人/.test(trimmed)) {
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'circle', params: { color: '#ffffff', x: 400, y: 340, radius: 45, strokeWidth: 1 } },
+        { action: 'draw', target: 'circle', params: { color: '#ffffff', x: 400, y: 265, radius: 33, strokeWidth: 1 } },
+      ]),
+      message: `关键词匹配：雪人 → 2个圆形`,
+      source: 'keyword',
+    }
+  }
+
+  // Smiley face: circle face + 2 eyes + mouth
+  if (/笑脸|表情|微笑|笑脸/.test(trimmed)) {
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'circle', params: { color: '#ffdd44', x: 400, y: 300, radius: 60, strokeWidth: 2 } },
+        { action: 'draw', target: 'circle', params: { color: '#333333', x: 375, y: 280, radius: 5, strokeWidth: 0 } },
+        { action: 'draw', target: 'circle', params: { color: '#333333', x: 425, y: 280, radius: 5, strokeWidth: 0 } },
+        { action: 'draw', target: 'line', params: { color: '#333333', x: 375, y: 318, x2: 425, y2: 318, strokeWidth: 2 } },
+      ]),
+      message: `关键词匹配：笑脸 → 圆形+眼睛+嘴巴`,
+      source: 'keyword',
+    }
+  }
+
+  // Cloud: overlapping circles
+  if (/云[朵]?|云朵|白云/.test(trimmed)) {
+    const cloudColor = customColor ?? '#ffffff'
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'circle', params: { color: cloudColor, x: 370, y: 280, radius: 30, strokeWidth: 0 } },
+        { action: 'draw', target: 'circle', params: { color: cloudColor, x: 415, y: 268, radius: 40, strokeWidth: 0 } },
+        { action: 'draw', target: 'circle', params: { color: cloudColor, x: 460, y: 280, radius: 28, strokeWidth: 0 } },
+        { action: 'draw', target: 'circle', params: { color: cloudColor, x: 395, y: 258, radius: 35, strokeWidth: 0 } },
+      ]),
+      message: `关键词匹配：云朵 → 4个圆形`,
+      source: 'keyword',
+    }
+  }
+
+  // Flag: pole line + flag rectangle
+  if (/旗[子帜]?|旗帜/.test(trimmed)) {
+    const flagColor = customColor ?? '#ff4444'
+    return {
+      success: true,
+      commands: applyCompositeCustom([
+        { action: 'draw', target: 'line', params: { color: '#888888', x: 340, y: 360, x2: 340, y2: 200, strokeWidth: 3 } },
+        { action: 'draw', target: 'rectangle', params: { color: flagColor, x: 340, y: 200, width: 80, height: 55, strokeWidth: 1 } },
+      ]),
+      message: `关键词匹配：旗子 → 线条+矩形`,
+      source: 'keyword',
+    }
   }
 
   // ----- 1. 画布操作指令 -----
@@ -169,6 +329,36 @@ export function matchKeywords(text: string): ParseResult {
     case 'triangle':
       command.params.size = customNum ?? scaledSize
       break
+    case 'ellipse':
+      command.params.rx = customNum ?? Math.round(scaledSize / 2)
+      command.params.ry = customNum ? Math.round(customNum * 0.7) : Math.round(scaledSize * 0.35)
+      break
+    case 'star':
+      command.params.outerRadius = customNum ?? Math.round(scaledSize / 2)
+      command.params.numPoints = 5
+      break
+    case 'polygon': {
+      const sideMatch = trimmed.match(/([二三四五六七八]|[3-8])\s*(边(?:形)?|角(?:形)?)/)
+      const digitMap: Record<string, number> = { '二': 3, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8 }
+      const sideDigit = trimmed.match(/([3-8])/)
+      command.params.sides = sideMatch
+        ? (digitMap[sideMatch[1]!] ?? parseInt(sideMatch[1]!))
+        : sideDigit
+          ? parseInt(sideDigit[1]!)
+          : 6
+      command.params.size = customNum ?? scaledSize
+      break
+    }
+    case 'text': {
+      const textMatch = trimmed.match(/(?:写|文字|输入)(?:一段|一些|个)?[""「]?(.+)/)
+      command.params.text = textMatch?.[1]?.trim() ?? trimmed
+      command.params.fontSize = 24
+      break
+    }
+    case 'path':
+      // path 主要走 LLM（需要生成 SVG path 数据），关键词只做基本识别标记
+      command.params.pathData = ''
+      break
   }
 
   const shapeNames: Record<ShapeType, string> = {
@@ -176,6 +366,11 @@ export function matchKeywords(text: string): ParseResult {
     rectangle: '矩形',
     line: '直线',
     triangle: '三角形',
+    ellipse: '椭圆',
+    star: '星形',
+    polygon: '多边形',
+    text: '文字',
+    path: '路径',
   }
 
   return {

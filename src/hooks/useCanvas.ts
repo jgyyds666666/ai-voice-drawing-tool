@@ -13,7 +13,8 @@ import { executeCommands } from '../utils/drawCommands'
 let fabricModule: typeof import('fabric') | null = null
 let fabricLoadPromise: Promise<typeof import('fabric')> | null = null
 
-async function loadFabric(): Promise<typeof import('fabric')> {
+/** 预加载 Fabric.js 模块（幂等，多次调用返回同一 promise） */
+export async function loadFabric(): Promise<typeof import('fabric')> {
   if (fabricModule) return fabricModule
   if (!fabricLoadPromise) {
     fabricLoadPromise = import('fabric').then(mod => {

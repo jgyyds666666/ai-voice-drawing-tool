@@ -3,7 +3,7 @@
 // 功能：批量模式 + 流式逐笔模式 + 自动清除 + 批量渲染 + 处理动画
 // ============================================================
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import type { DrawingCommand } from '../types/commands'
 import { useCanvas } from '../hooks/useCanvas'
 import './DrawingCanvas.css'
@@ -37,6 +37,10 @@ export function DrawingCanvas({
   // 流式状态：追踪是否为流的第一个指令（第一个指令需要 autoClear）
   const streamStartedRef = useRef(false)
   const streamCmdSeqRef = useRef(0)
+  // RAF 批处理：缓存同一帧内到达的指令，合并为单次渲染
+  const streamBufferRef = useRef<DrawingCommand[]>([])
+  const streamRafRef = useRef<number | null>(null)
+  const streamIsFirstRef = useRef(true)
 
   // 挂载 canvas 元素后初始化 Fabric.js
   useEffect(() => {
@@ -72,11 +76,31 @@ export function DrawingCanvas({
     })
   }, [pendingCommands, isReady, execCommands, onCommandsExecuted])
 
-  // ---- 流式模式：streamingCommand（逐笔立即执行） ----
+  // ---- 流式 RAF 批处理刷新函数 ----
+  const flushStreamBuffer = useCallback(() => {
+    const batch = streamBufferRef.current.splice(0)
+    if (batch.length === 0) return
+
+    const isFirst = streamIsFirstRef.current
+    streamIsFirstRef.current = false
+
+    execCommands(batch, { autoClear: isFirst })
+    // 渲染完成后由 streamingCommand=null 重置 isExecuting
+  }, [execCommands])
+
+  // ---- 流式模式：streamingCommand（RAF 批处理，合并同帧指令） ----
   useEffect(() => {
     if (streamingCommand === undefined) return  // prop 未传入，不处理
     if (streamingCommand === null) {
-      // 流结束信号 → 重置状态
+      // 流结束信号 → 同步 flush 剩余缓冲，然后重置状态
+      if (streamBufferRef.current.length > 0) {
+        flushStreamBuffer()
+      }
+      if (streamRafRef.current !== null) {
+        cancelAnimationFrame(streamRafRef.current)
+        streamRafRef.current = null
+      }
+      streamIsFirstRef.current = true
       streamStartedRef.current = false
       setIsExecuting(false)
       return
@@ -89,18 +113,33 @@ export function DrawingCanvas({
     if (cmdKey === lastProcessedRef.current) return
     lastProcessedRef.current = cmdKey
 
-    const isFirst = !streamStartedRef.current
-    streamStartedRef.current = true
-
-    if (isFirst) {
+    // 首个指令 → 显示执行中动画
+    if (streamIsFirstRef.current && streamBufferRef.current.length === 0) {
       setIsExecuting(true)
       onStreamStart?.()
+      streamStartedRef.current = true
     }
 
-    execCommands([streamingCommand], { autoClear: isFirst }).then(() => {
-      // 单条指令执行完成，保持 isExecuting 直到流结束（由 streamingCommand=null 重置）
-    })
-  }, [streamingCommand, isReady, execCommands, onStreamStart])
+    // 缓存指令到缓冲区
+    streamBufferRef.current.push(streamingCommand)
+
+    // 调度 RAF flush（如果尚未调度）
+    if (streamRafRef.current === null) {
+      streamRafRef.current = requestAnimationFrame(() => {
+        streamRafRef.current = null
+        flushStreamBuffer()
+      })
+    }
+  }, [streamingCommand, isReady, flushStreamBuffer, onStreamStart])
+
+  // 组件卸载时取消待执行的 RAF
+  useEffect(() => {
+    return () => {
+      if (streamRafRef.current !== null) {
+        cancelAnimationFrame(streamRafRef.current)
+      }
+    }
+  }, [])
 
   return (
     <div className="canvas-container" ref={canvasWrapperRef}>

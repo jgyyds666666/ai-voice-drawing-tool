@@ -5,11 +5,49 @@ import { useCommandParser } from './hooks/useCommandParser'
 import { matchKeywords } from './services/keywordMatcher'
 import { hasApiKey } from './services/llmParser'
 import { streamParseWithLLM } from './services/llmStreamParser'
+import { loadFabric } from './hooks/useCanvas'
 import { VoiceButton } from './components/VoiceButton'
 import { DrawingCanvas } from './components/DrawingCanvas'
 import { CommandLog } from './components/CommandLog'
 import { StatusBar } from './components/StatusBar'
 import './App.css'
+
+// ---- LLM 响应缓存 ----
+const LLM_CACHE_MAX = 50
+const LLM_CACHE_TTL = 5 * 60 * 1000 // 5 分钟
+
+interface CacheEntry {
+  commands: DrawingCommand[]
+  timestamp: number
+}
+
+const llmCache = new Map<string, CacheEntry>()
+
+function cacheGet(key: string): DrawingCommand[] | null {
+  const entry = llmCache.get(key)
+  if (!entry) return null
+  if (Date.now() - entry.timestamp > LLM_CACHE_TTL) {
+    llmCache.delete(key)
+    return null
+  }
+  // LRU: move to end
+  llmCache.delete(key)
+  llmCache.set(key, entry)
+  return entry.commands
+}
+
+function cacheSet(key: string, commands: DrawingCommand[]): void {
+  if (llmCache.size >= LLM_CACHE_MAX) {
+    const first = llmCache.keys().next().value
+    if (first !== undefined) llmCache.delete(first)
+  }
+  llmCache.delete(key)
+  llmCache.set(key, { commands, timestamp: Date.now() })
+}
+
+function getCacheKey(text: string): string {
+  return text.trim().toLowerCase()
+}
 
 function App() {
   // ---- Hooks ----
@@ -24,6 +62,15 @@ function App() {
   const canvasBgColor = '#1a1a2e'
   const lastTranscriptRef = useRef('')
   const [isParsing, setIsParsing] = useState(false)
+
+  // ---- 预加载 Fabric.js（页面加载时提前加载，首次绘图无需等待） ----
+  useEffect(() => {
+    loadFabric().then(() => {
+      console.log('[App] Fabric.js 预加载完成')
+    }).catch((err) => {
+      console.warn('[App] Fabric.js 预加载失败:', err)
+    })
+  }, [])
 
   // ---- 语音按钮：按下开始，松开停止并解析 ----
   const handleVoiceStart = useCallback(() => {
@@ -42,6 +89,7 @@ function App() {
 
     lastTranscriptRef.current = trimmed
     setIsParsing(true)
+    const cacheKey = getCacheKey(trimmed)
 
     // ── 通道 1：关键词匹配（零延迟批量） ──
     const keywordResult = matchKeywords(trimmed)
@@ -74,6 +122,23 @@ function App() {
       return
     }
 
+    // ── 缓存检查（关键词未命中时先查缓存，避免重复 LLM 调用） ──
+    const cached = cacheGet(cacheKey)
+    if (cached) {
+      console.log('[App] LLM 缓存命中:', trimmed.substring(0, 20))
+      parserActions.addLog({
+        transcript: trimmed,
+        commands: cached,
+        source: 'llm',
+        executed: true,
+      })
+      setStreamingCommand(null)
+      setPendingCommands(cached)
+      speech.speak('好的')
+      setIsParsing(false)
+      return
+    }
+
     // 重置状态准备流式接收
     setPendingCommands(null)
     setStreamingCommand(null)
@@ -87,6 +152,7 @@ function App() {
       },
       onDone: (allCommands) => {
         const finalCommands = allCommands.length > 0 ? allCommands : collectedCommands
+        cacheSet(cacheKey, finalCommands)  // 写入缓存
         parserActions.addLog({
           transcript: trimmed,
           commands: finalCommands,

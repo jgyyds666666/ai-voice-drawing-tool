@@ -101,6 +101,28 @@ function executeCanvasAction(
   }
 }
 
+/** 计算星形顶点坐标（交替外圈/内圈） */
+function calculateStarPoints(
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  numPoints: number,
+): { x: number; y: number }[] {
+  const points: { x: number; y: number }[] = []
+  const step = Math.PI / numPoints
+  // 从顶部开始 (-PI/2)，交替外圈和内圈
+  for (let i = 0; i < numPoints * 2; i++) {
+    const angle = -Math.PI / 2 + i * step
+    const r = i % 2 === 0 ? outerR : innerR
+    points.push({
+      x: cx + r * Math.cos(angle),
+      y: cy + r * Math.sin(angle),
+    })
+  }
+  return points
+}
+
 function executeDrawAction(
   canvas: FabricCanvas,
   command: DrawAction,
@@ -188,6 +210,110 @@ function executeDrawAction(
       })
       canvas.add(line)
       return `绘制直线 (${x1},${y1})→(${x2},${y2}) ${color}`
+    }
+
+    case 'ellipse': {
+      const cx = p.x ?? DEFAULT_DRAW_PARAMS.position.x
+      const cy = p.y ?? DEFAULT_DRAW_PARAMS.position.y
+      const rx = p.rx ?? DEFAULT_DRAW_PARAMS.size / 2
+      const ry = p.ry ?? Math.round(DEFAULT_DRAW_PARAMS.size * 0.35)
+
+      const ellipse = new fabric.Ellipse({
+        left: cx,
+        top: cy,
+        rx,
+        ry,
+        fill: color,
+        stroke: '#222',
+        strokeWidth,
+        selectable: false,
+        evented: false,
+      })
+      canvas.add(ellipse)
+      return `绘制椭圆 (${cx},${cy}) rx=${rx} ry=${ry} ${color}`
+    }
+
+    case 'star': {
+      const cx = p.x ?? DEFAULT_DRAW_PARAMS.position.x
+      const cy = p.y ?? DEFAULT_DRAW_PARAMS.position.y
+      const numPoints = p.numPoints ?? 5
+      const outerR = p.outerRadius ?? DEFAULT_DRAW_PARAMS.size / 2
+      const innerR = p.innerRadius ?? Math.round(outerR * 0.4)
+
+      const starPoints = calculateStarPoints(cx, cy, outerR, innerR, numPoints)
+      const star = new fabric.Polygon(starPoints, {
+        fill: color,
+        stroke: '#222',
+        strokeWidth,
+        selectable: false,
+        evented: false,
+      })
+      canvas.add(star)
+      return `绘制${numPoints}角星 (${cx},${cy}) ${color}`
+    }
+
+    case 'polygon': {
+      const cx = p.x ?? DEFAULT_DRAW_PARAMS.position.x
+      const cy = p.y ?? DEFAULT_DRAW_PARAMS.position.y
+      const sides = p.sides ?? 6
+      const size = p.size ?? DEFAULT_DRAW_PARAMS.size / 2
+
+      const pathData = fabric.util.getRegularPolygonPath(sides, size)
+      const polygon = new fabric.Path(pathData, {
+        left: cx,
+        top: cy,
+        fill: color,
+        stroke: '#222',
+        strokeWidth,
+        selectable: false,
+        evented: false,
+      })
+      canvas.add(polygon)
+      return `绘制正${sides}边形 (${cx},${cy}) ${color}`
+    }
+
+    case 'text': {
+      const tx = p.x ?? DEFAULT_DRAW_PARAMS.position.x
+      const ty = p.y ?? DEFAULT_DRAW_PARAMS.position.y
+      const textContent = p.text ?? ''
+      const fontSize = p.fontSize ?? 24
+      const fontFamily = p.fontFamily ?? 'Arial'
+
+      const textObj = new fabric.FabricText(textContent, {
+        left: tx,
+        top: ty,
+        fontSize,
+        fontFamily,
+        fill: color,
+        selectable: false,
+        evented: false,
+      })
+      canvas.add(textObj)
+      return `绘制文字 "${textContent}" at (${tx},${ty})`
+    }
+
+    case 'path': {
+      const px = p.x ?? DEFAULT_DRAW_PARAMS.position.x
+      const py = p.y ?? DEFAULT_DRAW_PARAMS.position.y
+      const pathData = p.pathData ?? ''
+      if (!pathData) return '路径数据为空，无法绘制'
+
+      try {
+        const pathObj = new fabric.Path(pathData, {
+          left: px,
+          top: py,
+          fill: color,
+          stroke: '#222',
+          strokeWidth,
+          selectable: false,
+          evented: false,
+        })
+        canvas.add(pathObj)
+        return `绘制路径 at (${px},${py}) ${color}`
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        return `路径解析失败: ${msg}`
+      }
     }
 
     default:

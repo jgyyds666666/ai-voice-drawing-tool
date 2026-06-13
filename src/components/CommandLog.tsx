@@ -48,6 +48,11 @@ function formatCommand(cmd: CommandLogEntry['commands'][number]): string {
       rectangle: '矩形',
       line: '直线',
       triangle: '三角形',
+      ellipse: '椭圆',
+      star: '星形',
+      polygon: '多边形',
+      text: '文字',
+      path: '路径',
     }
     return `${shapeNames[cmd.target] ?? cmd.target} (${cmd.params.color ?? '?'})`
   }
