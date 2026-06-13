@@ -68,7 +68,7 @@ export function StatusBar({ canvasState, error }: StatusBarProps) {
 
   // 构造 ASR 详情文字
   const asrDetail = aliyunAsrOk
-    ? '阿里云 qwen3-asr-flash'
+    ? '阿里云 paraformer-v2'
     : speechOk
       ? 'Web Speech API (Google)'
       : '不支持'

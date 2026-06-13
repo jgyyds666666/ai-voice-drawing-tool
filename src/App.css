@@ -87,88 +87,17 @@ body {
   flex-shrink: 0;
 }
 
-/* ---- 文字输入区域（实时转录 + 手动键入兜底） ---- */
+/* ---- 识别结果展示 ---- */
 
-.text-input-area {
-  display: flex;
-  gap: 0.35rem;
-  align-items: center;
-  width: 100%;
+.transcript-display {
+  font-size: 0.82rem;
+  color: #ccc;
+  padding: 0.25rem 0.8rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
   max-width: 480px;
-}
-
-.text-input {
-  flex: 1;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.85rem;
-  font-family: inherit;
-  background: #1a1a35;
-  border: 1.5px solid #444;
-  border-radius: 6px;
-  color: #ddd;
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.text-input::placeholder {
-  color: #666;
-  font-style: italic;
-}
-
-.text-input:focus {
-  border-color: #7788ff;
-  box-shadow: 0 0 0 3px rgba(119, 136, 255, 0.12);
-}
-
-/* 语音识别实时转录——绿色边框提示 */
-.text-input.live-transcript {
-  border-color: #44cc44;
-  background: #1a2a1a;
-  color: #8f8;
-  box-shadow: 0 0 10px rgba(68, 204, 68, 0.15);
-}
-
-.text-input.live-transcript::placeholder {
-  color: #484;
-}
-
-/* ASR 处理中——橙色边框 */
-.text-input.processing-transcript {
-  border-color: #ffaa44;
-  background: #2a201a;
-  color: #fca;
-  box-shadow: 0 0 10px rgba(255, 170, 68, 0.15);
-}
-
-.text-input.processing-transcript::placeholder {
-  color: #864;
-}
-
-.text-send-btn {
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: 6px;
-  border: 1.5px solid #555;
-  background: #2a3a5a;
-  color: #aac;
-  font-size: 1rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
-}
-
-.text-send-btn:hover:not(:disabled) {
-  border-color: #7788ff;
-  background: #334466;
-  color: #fff;
-}
-
-.text-send-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+  text-align: center;
+  animation: fadeInUp 0.25s ease-out;
 }
 
 /* ---- 聆听状态指示 ---- */

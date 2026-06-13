@@ -19,33 +19,14 @@ function App() {
   const canvasBgColor = '#1a1a2e'
   const lastTranscriptRef = useRef('')
 
-  // ---- 文字输入状态（语音识别失败时的兜底方案） ----
-  const [textInput, setTextInput] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-
   // ---- 语音按钮：按下开始，松开停止并解析 ----
   const handleVoiceStart = useCallback(() => {
-    setTextInput('')  // 清空输入框，准备显示识别内容
     speech.start()
   }, [speech])
 
   const handleVoiceStop = useCallback(() => {
     speech.stop()
   }, [speech])
-
-  // ---- 语音识别 interim → 实时显示在输入框 ----
-  useEffect(() => {
-    if (speech.isListening && speech.interim) {
-      setTextInput(speech.interim)
-    }
-  }, [speech.interim, speech.isListening])
-
-  // ---- 语音识别 final → 显示在输入框 ----
-  useEffect(() => {
-    if (!speech.isListening && speech.transcript) {
-      setTextInput(speech.transcript)
-    }
-  }, [speech.transcript, speech.isListening])
 
   // ---- 通用解析+执行流程 ----
   const processText = useCallback((text: string) => {
@@ -80,14 +61,6 @@ function App() {
     if (!text || speech.isListening) return
     processText(text)
   }, [speech.transcript, speech.isListening, processText])
-
-  // ---- 文字输入提交（回车或点击发送） ----
-  const handleTextSubmit = useCallback(() => {
-    const text = textInput.trim()
-    if (!text) return
-    processText(text)
-    setTextInput('')
-  }, [textInput, processText])
 
   // ---- 画布指令执行完成回调 ----
   const handleCommandsExecuted = useCallback((results: string[]) => {
@@ -138,53 +111,25 @@ function App() {
         </aside>
       </main>
 
-      {/* 底部：语音按钮 + 文字输入兜底 */}
+      {/* 底部：语音按钮 */}
       <footer className="app-footer">
-        {/* ---- 文字输入栏（实时显示识别内容 / 手动键入） ---- */}
-        <div className="text-input-area">
-          <input
-            ref={inputRef}
-            type="text"
-            className={`text-input ${speech.isListening ? 'live-transcript' : ''} ${speech.isProcessing ? 'processing-transcript' : ''}`}
-            placeholder={
-              speech.isListening
-                ? '🎙️ 正在聆听，请说话...'
-                : speech.isProcessing
-                  ? '⏳ AI 正在识别语音...'
-                  : speech.supported
-                    ? '在此输入绘图指令，或按住下方按钮说话'
-                    : '输入绘图指令后按回车，例如："画一个红色的圆"'
-            }
-            value={textInput}
-            onChange={e => setTextInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') handleTextSubmit()
-            }}
-            disabled={parserState.isProcessing || speech.isProcessing}
-            readOnly={speech.isListening}
-          />
-          <button
-            className="text-send-btn"
-            onClick={handleTextSubmit}
-            disabled={parserState.isProcessing || speech.isProcessing || !textInput.trim()}
-            title="发送指令"
-          >
-            {parserState.isProcessing || speech.isProcessing ? '⏳' : '📤'}
-          </button>
-        </div>
-
         {/* ---- 识别状态指示 ---- */}
         {speech.isListening && (
           <div className="listening-indicator">
             <span className="listening-dot" />
             正在聆听中... 松开按钮结束
-            {speech.asrProvider === 'aliyun' && ' (阿里云 ASR)'}
+            {speech.asrProvider === 'aliyun' && ' (阿里云 paraformer-v2)'}
           </div>
         )}
         {speech.isProcessing && (
           <div className="listening-indicator processing">
             <span className="listening-dot processing-dot" />
-            ⏳ AI 正在识别语音内容...
+            AI 正在识别语音内容...
+          </div>
+        )}
+        {speech.transcript && !speech.isListening && !speech.isProcessing && (
+          <div className="transcript-display">
+            识别结果：{speech.transcript}
           </div>
         )}
 

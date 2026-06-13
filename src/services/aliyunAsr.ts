@@ -1,5 +1,5 @@
 // ============================================================
-// 阿里云 DashScope 语音识别服务（qwen3-asr-flash）
+// 阿里云 DashScope 语音识别服务（paraformer-v2）
 // 用于国内网络环境，替代被墙的 Web Speech API (Google)
 // 流程：MediaRecorder 录音 → AudioContext 转 WAV → DashScope API
 // ============================================================
@@ -7,8 +7,8 @@
 /** DashScope ASR API 端点 */
 const ASR_API_URL = 'https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription'
 
-/** ASR 模型 */
-const ASR_MODEL = 'qwen3-asr-flash'
+/** ASR 模型（paraformer-v2 实测可用，国内直连） */
+const ASR_MODEL = 'paraformer-v2'
 
 /** localStorage key for runtime Aliyun API key */
 const STORAGE_KEY = 'aliyun_api_key'
@@ -257,16 +257,18 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
     wavBlob = audioBlob
   }
 
-  // 构造 form-data
+  // 构造 form-data（DashScope ASR 要求）
   const formData = new FormData()
   formData.append('model', ASR_MODEL)
   formData.append('file', wavBlob, 'recording.wav')
-  // 不传 language，让模型自动检测（支持中英文混合）
+  formData.append('format', 'wav')
+  formData.append('sample_rate', '16000')
 
   const response = await fetch(ASR_API_URL, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
+      // ⚠️ 不要手动设置 Content-Type，浏览器会自动生成带 boundary 的 multipart/form-data
     },
     body: formData,
   })
