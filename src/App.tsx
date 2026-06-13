@@ -1,7 +1,10 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import type { DrawingCommand, ParseResult } from './types/commands'
+import type { DrawingCommand } from './types/commands'
 import { useSpeechRecognition } from './hooks/useSpeechRecognition'
 import { useCommandParser } from './hooks/useCommandParser'
+import { matchKeywords } from './services/keywordMatcher'
+import { hasApiKey } from './services/llmParser'
+import { streamParseWithLLM } from './services/llmStreamParser'
 import { VoiceButton } from './components/VoiceButton'
 import { DrawingCanvas } from './components/DrawingCanvas'
 import { CommandLog } from './components/CommandLog'
@@ -15,10 +18,12 @@ function App() {
 
   // ---- 画布相关状态 ----
   const [pendingCommands, setPendingCommands] = useState<DrawingCommand[] | null>(null)
+  const [streamingCommand, setStreamingCommand] = useState<DrawingCommand | null>(null)
   const [canvasObjectCount, setCanvasObjectCount] = useState(0)
   const [canvasCanUndo, setCanvasCanUndo] = useState(false)
   const canvasBgColor = '#1a1a2e'
   const lastTranscriptRef = useRef('')
+  const [isParsing, setIsParsing] = useState(false)
 
   // ---- 语音按钮：按下开始，松开停止并解析 ----
   const handleVoiceStart = useCallback(() => {
@@ -29,32 +34,86 @@ function App() {
     speech.stop()
   }, [speech])
 
-  // ---- 通用解析+执行流程 ----
+  // ---- 通用解析+执行流程（关键词优先 → LLM 流式 fallback） ----
   const processText = useCallback((text: string) => {
     const trimmed = text.trim()
-    if (!trimmed || parserState.isProcessing) return
+    if (!trimmed || isParsing) return
     if (trimmed === lastTranscriptRef.current) return
 
     lastTranscriptRef.current = trimmed
+    setIsParsing(true)
 
-    parserActions.parse(trimmed).then((result: ParseResult) => {
+    // ── 通道 1：关键词匹配（零延迟批量） ──
+    const keywordResult = matchKeywords(trimmed)
+    if (keywordResult.success) {
       parserActions.addLog({
         transcript: trimmed,
-        commands: result.commands,
-        source: result.source,
-        executed: result.success,
-        error: result.success ? undefined : result.message,
+        commands: keywordResult.commands,
+        source: 'keyword',
+        executed: true,
       })
+      setStreamingCommand(null)   // 重置流状态
+      setPendingCommands(keywordResult.commands)  // 批量模式
+      const count = keywordResult.commands.length
+      speech.speak(count === 1 ? '好的' : `好的，执行 ${count} 条指令`)
+      setIsParsing(false)
+      return
+    }
 
-      if (result.success && result.commands.length > 0) {
-        setPendingCommands(result.commands)
-        const count = result.commands.length
+    // ── 通道 2：LLM 流式逐笔绘图 ──
+    if (!hasApiKey()) {
+      parserActions.addLog({
+        transcript: trimmed,
+        commands: [],
+        source: 'llm',
+        executed: false,
+        error: '未识别到绘图指令，且未配置 API Key',
+      })
+      speech.speak('抱歉，请再说一遍')
+      setIsParsing(false)
+      return
+    }
+
+    // 重置状态准备流式接收
+    setPendingCommands(null)
+    setStreamingCommand(null)
+    const collectedCommands: DrawingCommand[] = []
+
+    streamParseWithLLM(trimmed, {
+      onCommand: (cmd) => {
+        collectedCommands.push(cmd)
+        // 🔥 逐笔发送到画布 — 触发增量绘图
+        setStreamingCommand({ ...cmd })
+      },
+      onDone: (allCommands) => {
+        const finalCommands = allCommands.length > 0 ? allCommands : collectedCommands
+        parserActions.addLog({
+          transcript: trimmed,
+          commands: finalCommands,
+          source: 'llm',
+          executed: true,
+        })
+        setStreamingCommand(null)  // 流结束 → 重置
+        setIsParsing(false)
+        const count = finalCommands.length
         speech.speak(count === 1 ? '好的' : `好的，执行 ${count} 条指令`)
-      } else if (!result.success) {
-        speech.speak('抱歉，请再说一遍')
-      }
+      },
+      onError: (error) => {
+        parserActions.addLog({
+          transcript: trimmed,
+          commands: collectedCommands,
+          source: 'llm',
+          executed: collectedCommands.length > 0,
+          error,
+        })
+        setStreamingCommand(null)
+        setIsParsing(false)
+        if (collectedCommands.length === 0) {
+          speech.speak('抱歉，请再说一遍')
+        }
+      },
     })
-  }, [parserState.isProcessing, parserActions, speech])
+  }, [isParsing, parserActions, speech])
 
   // ---- 语音识别完成后 → 解析指令 ----
   useEffect(() => {
@@ -67,6 +126,11 @@ function App() {
   const handleCommandsExecuted = useCallback((results: string[]) => {
     console.log('[App] 指令执行完成:', results)
     setPendingCommands(null)
+  }, [])
+
+  // ---- 流式绘制开始回调 ----
+  const handleStreamStart = useCallback(() => {
+    console.log('[App] 流式绘制开始')
   }, [])
 
   // ---- 画布状态同步回调（来自 DrawingCanvas 的实时状态） ----
@@ -98,8 +162,10 @@ function App() {
         <div className="canvas-section">
           <DrawingCanvas
             pendingCommands={pendingCommands}
+            streamingCommand={streamingCommand}
             onCommandsExecuted={handleCommandsExecuted}
             onCanvasStateChange={handleCanvasStateChange}
+            onStreamStart={handleStreamStart}
           />
         </div>
 
@@ -136,7 +202,7 @@ function App() {
         {/* ---- 语音按钮 ---- */}
         <VoiceButton
           isListening={speech.isListening}
-          isProcessing={parserState.isProcessing || speech.isProcessing}
+          isProcessing={isParsing || speech.isProcessing}
           supported={speech.supported}
           onStart={handleVoiceStart}
           onStop={handleVoiceStop}

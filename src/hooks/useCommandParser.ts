@@ -7,6 +7,7 @@ import { useState, useCallback } from 'react'
 import type { DrawingCommand, CommandLogEntry, ParseResult } from '../types/commands'
 import { matchKeywords } from '../services/keywordMatcher'
 import { parseWithLLM, hasApiKey } from '../services/llmParser'
+import { streamParseWithLLM, type StreamCallbacks } from '../services/llmStreamParser'
 
 let logIdCounter = 0
 
@@ -22,8 +23,10 @@ export interface CommandParserState {
 }
 
 export interface CommandParserActions {
-  /** 解析语音文本 → 指令列表 */
+  /** 解析语音文本 → 指令列表（批量模式） */
   parse: (transcript: string) => Promise<ParseResult>
+  /** 流式解析（关键词优先 → LLM 流式 fallback），逐指令回调 */
+  parseStream: (transcript: string, callbacks: StreamCallbacks) => Promise<void>
   /** 添加一条执行日志 */
   addLog: (entry: Omit<CommandLogEntry, 'id' | 'timestamp'>) => void
   /** 清空日志 */
@@ -61,7 +64,7 @@ export function useCommandParser(): [CommandParserState, CommandParserActions] {
         return keywordResult
       }
 
-      // 第二通道：DeepSeek LLM（复杂指令）
+      // 第二通道：LLM（批量模式）
       if (hasApiKey()) {
         const llmResult = await parseWithLLM(trimmed)
         setLastResult(llmResult)
@@ -74,7 +77,7 @@ export function useCommandParser(): [CommandParserState, CommandParserActions] {
       const noKey: ParseResult = {
         success: false,
         commands: [],
-        message: '未识别到绘图指令，且未配置 DeepSeek API Key，无法解析复杂指令',
+        message: '未识别到绘图指令，且未配置 API Key，无法解析复杂指令',
         source: 'keyword',
       }
       setLastResult(noKey)
@@ -95,6 +98,74 @@ export function useCommandParser(): [CommandParserState, CommandParserActions] {
     }
   }, [])
 
+  /** 流式解析：关键词优先，miss 则走 LLM 流式逐指令回调 */
+  const parseStream = useCallback(async (
+    transcript: string,
+    callbacks: StreamCallbacks,
+  ): Promise<void> => {
+    const trimmed = transcript.trim()
+    if (!trimmed) {
+      callbacks.onError('空输入')
+      return
+    }
+
+    setIsProcessing(true)
+
+    // 第一通道：关键词匹配（零延迟，直接批量回调）
+    const keywordResult = matchKeywords(trimmed)
+    if (keywordResult.success) {
+      setLastResult(keywordResult)
+      setCommands(keywordResult.commands)
+      setIsProcessing(false)
+      for (const cmd of keywordResult.commands) {
+        callbacks.onCommand(cmd)
+      }
+      callbacks.onDone(keywordResult.commands)
+      return
+    }
+
+    // 第二通道：LLM 流式解析（逐指令回调 + 逐笔绘图）
+    if (hasApiKey()) {
+      const collectedCommands: DrawingCommand[] = []
+
+      await streamParseWithLLM(trimmed, {
+        onCommand: (cmd) => {
+          collectedCommands.push(cmd)
+          callbacks.onCommand(cmd)  // 🔥 立即触发增量绘图
+        },
+        onDone: (allCommands) => {
+          const result: ParseResult = {
+            success: true,
+            commands: allCommands,
+            message: `LLM 流式解析成功：${trimmed.substring(0, 20)} → ${allCommands.length} 条指令`,
+            source: 'llm',
+          }
+          setLastResult(result)
+          setCommands(allCommands)
+          setIsProcessing(false)
+          callbacks.onDone(allCommands)
+        },
+        onError: (error) => {
+          const result: ParseResult = {
+            success: false,
+            commands: [],
+            message: error,
+            source: 'llm',
+          }
+          setLastResult(result)
+          setCommands([])
+          setIsProcessing(false)
+          callbacks.onError(error)
+        },
+      })
+      return
+    }
+
+    // 无 API Key
+    setIsProcessing(false)
+    callbacks.onError('未识别到绘图指令，且未配置 API Key')
+  }, [])
+
   const addLog = useCallback(
     (entry: Omit<CommandLogEntry, 'id' | 'timestamp'>) => {
       const full: CommandLogEntry = {
@@ -112,7 +183,7 @@ export function useCommandParser(): [CommandParserState, CommandParserActions] {
   }, [])
 
   const state: CommandParserState = { isProcessing, lastResult, commands, log }
-  const actions: CommandParserActions = { parse, addLog, clearLog }
+  const actions: CommandParserActions = { parse, parseStream, addLog, clearLog }
 
   return [state, actions]
 }
