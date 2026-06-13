@@ -102,19 +102,19 @@ export function useSpeechRecognition(): SpeechRecognitionResult {
     const rec = createRecognition()
     if (!rec) return
 
-    // 设置 10 秒无结果超时（防止网络不通时僵住）
+    // 设置 6 秒无结果超时（防止网络不通时僵住）
     let hasResult = false
 
     rec.onstart = () => {
       setIsListening(true)
-      // 10 秒后如果还没有任何结果（interim 或 final），判定为网络问题
+      // 6 秒后如果还没有任何结果（interim 或 final），判定为网络问题
       timeoutRef.current = setTimeout(() => {
         if (!hasResult && recognitionRef.current === rec) {
-          setError('语音识别超时：未收到服务器响应，可能是网络不通。请检查网络或使用代理。')
+          setError('语音识别超时：未收到服务器响应（网络不通）。请使用下方输入框直接键入指令。')
           try { rec.abort() } catch { /* ignore */ }
           setIsListening(false)
         }
-      }, 10000)
+      }, 6000)
     }
 
     rec.onresult = (event: SpeechRecognitionEvent) => {
@@ -158,7 +158,7 @@ export function useSpeechRecognition(): SpeechRecognitionResult {
       }
       // 'network' 错误：Google 语音服务器不可达（常见于国内网络环境）
       if (event.error === 'network') {
-        setError('语音识别网络失败：Google 语音服务器不可达。请检查网络连接，或使用 VPN/代理。可尝试在 Chrome 地址栏访问 chrome://settings/ privacy 检查语音服务设置。')
+        setError('语音识别网络失败：Google 语音服务器不可达（国内网络限制）。请使用页面上的输入框直接键入绘图指令（支持中文），无需语音也可使用。')
         setIsListening(false)
         return
       }

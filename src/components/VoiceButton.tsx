@@ -71,12 +71,11 @@ export function VoiceButton({
         className={`voice-button ${isListening ? 'listening' : ''} ${isProcessing ? 'processing' : ''}`}
         onMouseDown={handlePressStart}
         onMouseUp={handlePressEnd}
-        onMouseLeave={handlePressEnd}
         onTouchStart={handlePressStart}
         onTouchEnd={handlePressEnd}
         onTouchMove={handleTouchMove}
         disabled={isProcessing}
-        aria-label={isListening ? '正在聆听...' : isProcessing ? '处理中...' : '按住说话'}
+        aria-label={isListening ? '正在聆听... 松开结束' : isProcessing ? '处理中...' : '按住说话（也可使用下方输入框键入指令）'}
       >
         <span className="voice-icon">
           {isProcessing ? '⏳' : isListening ? '🎙️' : '🎤'}

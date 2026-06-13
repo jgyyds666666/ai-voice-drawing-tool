@@ -19,8 +19,13 @@ function App() {
   const canvasBgColor = '#1a1a2e'
   const lastTranscriptRef = useRef('')
 
+  // ---- 文字输入状态（语音识别失败时的兜底方案） ----
+  const [textInput, setTextInput] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
   // ---- 语音按钮：按下开始，松开停止并解析 ----
   const handleVoiceStart = useCallback(() => {
+    setTextInput('')  // 清空输入框，准备显示识别内容
     speech.start()
   }, [speech])
 
@@ -28,43 +33,61 @@ function App() {
     speech.stop()
   }, [speech])
 
-  // ---- 语音识别完成后 → 解析指令 ----
+  // ---- 语音识别 interim → 实时显示在输入框 ----
   useEffect(() => {
-    const text = speech.transcript.trim()
-    if (!text || text === lastTranscriptRef.current) return
-    if (speech.isListening) return // 还在录音中，不处理
+    if (speech.isListening && speech.interim) {
+      setTextInput(speech.interim)
+    }
+  }, [speech.interim, speech.isListening])
 
-    lastTranscriptRef.current = text
+  // ---- 语音识别 final → 显示在输入框 ----
+  useEffect(() => {
+    if (!speech.isListening && speech.transcript) {
+      setTextInput(speech.transcript)
+    }
+  }, [speech.transcript, speech.isListening])
 
-    let cancelled = false
+  // ---- 通用解析+执行流程 ----
+  const processText = useCallback((text: string) => {
+    const trimmed = text.trim()
+    if (!trimmed || parserState.isProcessing) return
+    if (trimmed === lastTranscriptRef.current) return
 
-    parserActions.parse(text).then((result: ParseResult) => {
-      if (cancelled) return
+    lastTranscriptRef.current = trimmed
 
-      // 记录日志
-      const addLog = parserActions.addLog
-      addLog({
-        transcript: text,
+    parserActions.parse(trimmed).then((result: ParseResult) => {
+      parserActions.addLog({
+        transcript: trimmed,
         commands: result.commands,
         source: result.source,
         executed: result.success,
         error: result.success ? undefined : result.message,
       })
 
-      // 如果有指令 → 传给画布执行
       if (result.success && result.commands.length > 0) {
         setPendingCommands(result.commands)
-
-        // TTS 反馈
         const count = result.commands.length
         speech.speak(count === 1 ? '好的' : `好的，执行 ${count} 条指令`)
       } else if (!result.success) {
         speech.speak('抱歉，请再说一遍')
       }
     })
+  }, [parserState.isProcessing, parserActions, speech])
 
-    return () => { cancelled = true }
-  }, [speech.transcript, speech.isListening, parserActions.parse, parserActions.addLog, speech.speak])
+  // ---- 语音识别完成后 → 解析指令 ----
+  useEffect(() => {
+    const text = speech.transcript.trim()
+    if (!text || speech.isListening) return
+    processText(text)
+  }, [speech.transcript, speech.isListening, processText])
+
+  // ---- 文字输入提交（回车或点击发送） ----
+  const handleTextSubmit = useCallback(() => {
+    const text = textInput.trim()
+    if (!text) return
+    processText(text)
+    setTextInput('')
+  }, [textInput, processText])
 
   // ---- 画布指令执行完成回调 ----
   const handleCommandsExecuted = useCallback((results: string[]) => {
@@ -115,8 +138,48 @@ function App() {
         </aside>
       </main>
 
-      {/* 底部：语音按钮 */}
+      {/* 底部：语音按钮 + 文字输入兜底 */}
       <footer className="app-footer">
+        {/* ---- 文字输入栏（实时显示识别内容 / 手动键入） ---- */}
+        <div className="text-input-area">
+          <input
+            ref={inputRef}
+            type="text"
+            className={`text-input ${speech.isListening ? 'live-transcript' : ''}`}
+            placeholder={
+              speech.isListening
+                ? '🎙️ 正在聆听，请说话...'
+                : speech.supported
+                  ? '在此输入绘图指令，或按住下方按钮说话'
+                  : '输入绘图指令后按回车，例如："画一个红色的圆"'
+            }
+            value={textInput}
+            onChange={e => setTextInput(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') handleTextSubmit()
+            }}
+            disabled={parserState.isProcessing}
+            readOnly={speech.isListening}
+          />
+          <button
+            className="text-send-btn"
+            onClick={handleTextSubmit}
+            disabled={parserState.isProcessing || !textInput.trim()}
+            title="发送指令"
+          >
+            {parserState.isProcessing ? '⏳' : '📤'}
+          </button>
+        </div>
+
+        {/* ---- 识别状态指示 ---- */}
+        {speech.isListening && (
+          <div className="listening-indicator">
+            <span className="listening-dot" />
+            正在聆听中... 松开按钮结束
+          </div>
+        )}
+
+        {/* ---- 语音按钮 ---- */}
         <VoiceButton
           isListening={speech.isListening}
           isProcessing={parserState.isProcessing}
@@ -124,17 +187,6 @@ function App() {
           onStart={handleVoiceStart}
           onStop={handleVoiceStop}
         />
-        {/* 实时转录文本 */}
-        {speech.isListening && speech.interim && (
-          <div className="interim-text">
-            {speech.interim}
-          </div>
-        )}
-        {!speech.isListening && speech.transcript && (
-          <div className="final-text">
-            识别结果：{speech.transcript}
-          </div>
-        )}
       </footer>
     </div>
   )
