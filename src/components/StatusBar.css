@@ -1,191 +1,220 @@
-/* ---- 状态栏 ---- */
+/* ============================================================
+   StatusBar — 顶部状态栏 + API Key 设置面板
+   设计：紧凑横条 + 可折叠设置卡片
+   ============================================================ */
 
 .status-bar {
   display: flex;
   align-items: center;
-  gap: 1.2rem;
-  padding: 0.5rem 1.2rem;
-  background: #16163a;
-  border-radius: 6px;
-  border: 1px solid #333;
+  gap: 1.4rem;
+  padding: 0.45rem 1rem;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
   flex-wrap: wrap;
+  width: 100%;
+  max-width: 1240px;
 }
 
+/* ---- 状态项 ---- */
 .status-item {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
+  font-weight: 500;
 }
 
 .status-indicator {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .status-indicator.green {
-  background: #44cc44;
-  box-shadow: 0 0 4px rgba(68, 204, 68, 0.5);
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success-glow);
 }
 
 .status-indicator.yellow {
-  background: #ffaa44;
-  box-shadow: 0 0 4px rgba(255, 170, 68, 0.5);
+  background: var(--warn);
+  box-shadow: 0 0 6px var(--warn-glow);
 }
 
 .status-label {
-  color: #999;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
 .status-detail {
-  color: #ccc;
+  color: var(--text-secondary);
 }
 
 .status-item.ok .status-detail {
-  color: #aaa;
+  color: var(--text-secondary);
 }
 
 .status-item.warn .status-detail {
-  color: #ffaa44;
+  color: var(--warn);
 }
 
+/* ---- 错误横幅 ---- */
 .status-error {
   flex-basis: 100%;
-  padding: 0.3rem 0.6rem;
-  background: #441a1a;
-  border-radius: 4px;
-  color: #ff6688;
-  font-size: 0.75rem;
+  padding: 0.3rem 0.7rem;
+  background: rgba(255, 92, 114, 0.08);
+  border: 1px solid rgba(255, 92, 114, 0.15);
+  border-radius: var(--radius-sm);
+  color: var(--danger);
+  font-size: 0.7rem;
+  font-weight: 500;
 }
 
-/* ---- 设置按钮 ---- */
-
+/* ---- 设置齿轮按钮 ---- */
 .settings-toggle {
   margin-left: auto;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 1px solid #444;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   background: transparent;
-  color: #aaa;
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 0.9rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: all 0.25s ease;
   flex-shrink: 0;
 }
 
 .settings-toggle:hover,
 .settings-toggle.active {
-  border-color: #7788ff;
-  color: #eee;
-  background: #2a2a5a;
+  border-color: rgba(108, 124, 255, 0.4);
+  color: var(--text-primary);
+  background: rgba(108, 124, 255, 0.1);
+  box-shadow: 0 0 12px rgba(108, 124, 255, 0.1);
 }
 
 /* ---- API Key 配置面板 ---- */
-
 .settings-panel {
   flex-basis: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem 0.8rem;
-  background: #1a1a40;
-  border-radius: 6px;
-  border: 1px solid #333;
-  animation: slideDown 0.2s ease-out;
+  gap: 0.45rem;
+  padding: 0.7rem 0.9rem;
+  background: rgba(16, 16, 45, 0.7);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-medium);
+  animation: slideDown 0.25s ease-out;
 }
 
 @keyframes slideDown {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-.settings-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #999;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+.settings-note {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
-/* 提供商行 */
+.settings-note code {
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.62rem;
+}
+
+/* ---- 提供商行 ---- */
 .settings-provider-row {
-  padding: 0.5rem;
-  background: #141430;
-  border-radius: 5px;
-  border: 1px solid transparent;
+  padding: 0.5rem 0.6rem;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.4rem;
+  transition: border-color 0.2s ease;
 }
 
 .settings-provider-row.active-provider {
-  border-color: #448866;
-  background: #141a30;
+  border-color: rgba(76, 216, 139, 0.3);
+  background: rgba(76, 216, 139, 0.03);
+}
+
+.settings-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .active-tag {
-  font-size: 0.6rem;
-  font-weight: 500;
-  padding: 0.1rem 0.35rem;
-  border-radius: 3px;
-  background: #1a3a2a;
-  color: #44cc66;
+  font-size: 0.58rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(76, 216, 139, 0.15);
+  color: var(--success);
 }
 
+/* ---- 输入行 ---- */
 .settings-input-row {
   display: flex;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .settings-input {
   flex: 1;
-  padding: 0.4rem 0.6rem;
-  font-size: 0.8rem;
-  font-family: monospace;
-  background: #12122a;
-  border: 1px solid #444;
-  border-radius: 4px;
-  color: #ddd;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.78rem;
+  font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  background: rgba(10, 10, 30, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .settings-input:focus {
-  border-color: #7788ff;
+  border-color: rgba(108, 124, 255, 0.5);
+  box-shadow: 0 0 0 3px rgba(108, 124, 255, 0.08);
 }
 
 .settings-input::placeholder {
-  color: #555;
+  color: var(--text-muted);
 }
 
 .settings-eye-btn {
-  width: 32px;
-  height: 32px;
-  border: 1px solid #444;
-  border-radius: 4px;
-  background: #12122a;
-  color: #aaa;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-sm);
+  background: rgba(10, 10, 30, 0.6);
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 0.85rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
 .settings-eye-btn:hover {
-  border-color: #7788ff;
-  color: #eee;
+  border-color: rgba(108, 124, 255, 0.4);
+  color: var(--text-primary);
 }
 
+/* ---- 操作按钮行 ---- */
 .settings-actions {
   display: flex;
   gap: 0.4rem;
@@ -194,51 +223,48 @@
 
 .settings-save-btn,
 .settings-clear-btn {
-  padding: 0.3rem 0.7rem;
-  font-size: 0.75rem;
-  border: 1px solid #555;
-  border-radius: 4px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.2s ease;
 }
 
 .settings-save-btn {
-  background: #2a3a5a;
-  color: #aac;
-  border-color: #446688;
+  background: rgba(108, 124, 255, 0.15);
+  border: 1px solid rgba(108, 124, 255, 0.25);
+  color: var(--accent);
 }
 
 .settings-save-btn:hover {
-  background: #335577;
+  background: rgba(108, 124, 255, 0.25);
   color: #fff;
 }
 
 .settings-clear-btn {
   background: transparent;
-  color: #999;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-muted);
 }
 
 .settings-clear-btn:hover {
-  background: #3a2222;
-  border-color: #664444;
-  color: #ff8888;
+  background: rgba(255, 92, 114, 0.1);
+  border-color: rgba(255, 92, 114, 0.25);
+  color: var(--danger);
 }
 
 .settings-help-link {
   margin-left: auto;
-  font-size: 0.7rem;
-  color: #7788ff;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--accent);
   text-decoration: none;
   white-space: nowrap;
+  transition: opacity 0.15s;
 }
 
 .settings-help-link:hover {
+  opacity: 0.8;
   text-decoration: underline;
-}
-
-.settings-note {
-  margin: 0;
-  font-size: 0.65rem;
-  color: #555;
-  line-height: 1.4;
 }

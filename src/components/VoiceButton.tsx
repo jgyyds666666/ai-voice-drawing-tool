@@ -75,7 +75,7 @@ export function VoiceButton({
         onTouchEnd={handlePressEnd}
         onTouchMove={handleTouchMove}
         disabled={isProcessing}
-        aria-label={isListening ? '正在聆听... 松开结束' : isProcessing ? '处理中...' : '按住说话（也可使用下方输入框键入指令）'}
+        aria-label={isListening ? '正在聆听... 松开结束' : isProcessing ? '处理中...' : '按住说话，用语音控制绘图'}
       >
         <span className="voice-icon">
           {isProcessing ? '⏳' : isListening ? '🎙️' : '🎤'}

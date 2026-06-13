@@ -1,37 +1,39 @@
-/* ---- 画布容器 ---- */
+/* ============================================================
+   DrawingCanvas — 画布容器样式
+   设计：精致卡片式容器 + 底部状态条 + 微光边框
+   ============================================================ */
 
 .canvas-container {
   position: relative;
   display: inline-block;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
+  background: #111128;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
-    0 0 0 2px #333,
-    0 4px 24px rgba(0, 0, 0, 0.5);
-  background: #1a1a2e;
+    0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 8px 40px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(108, 124, 255, 0.04);
   line-height: 0;
+  transition: box-shadow 0.4s ease;
+}
+
+.canvas-container:hover {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 8px 40px rgba(0, 0, 0, 0.5),
+    0 0 80px rgba(108, 124, 255, 0.07);
 }
 
 .drawing-canvas {
   display: block;
   max-width: 100%;
-  max-height: calc(100vh - 240px);
+  max-height: calc(100vh - 250px);
   width: 800px;
   height: 600px;
 }
 
-/* 小屏适配 */
-@media (max-height: 800px) {
-  .drawing-canvas {
-    max-height: calc(100vh - 200px);
-    width: auto;
-    height: auto;
-    max-width: 700px;
-  }
-}
-
-/* ---- 画布状态条 ---- */
-
+/* ---- 画布底部状态条 ---- */
 .canvas-status {
   position: absolute;
   bottom: 0;
@@ -40,11 +42,14 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.35rem 0.7rem;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(6px);
-  font-size: 0.72rem;
-  color: #aaa;
+  padding: 0.4rem 0.8rem;
+  background: rgba(10, 10, 26, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .status-dot {
@@ -55,22 +60,34 @@
 }
 
 .status-dot.ready {
-  background: #44cc44;
-  box-shadow: 0 0 4px rgba(68, 204, 68, 0.6);
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success-glow);
 }
 
 .status-dot.loading {
-  background: #ffaa44;
+  background: var(--warn);
+  box-shadow: 0 0 6px var(--warn-glow);
   animation: blink 1s ease-in-out infinite;
 }
 
 .canvas-hint {
   margin-left: auto;
-  color: #666;
+  color: var(--text-muted);
   font-style: italic;
+  font-size: 0.65rem;
 }
 
 @keyframes blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.3; }
+}
+
+/* ---- 小屏适配 ---- */
+@media (max-height: 800px) {
+  .drawing-canvas {
+    max-height: calc(100vh - 210px);
+    width: auto;
+    height: auto;
+    max-width: 700px;
+  }
 }

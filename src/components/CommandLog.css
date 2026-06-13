@@ -1,83 +1,102 @@
-/* ---- 指令日志面板 ---- */
+/* ============================================================
+   CommandLog — 指令日志面板
+   设计：玻璃拟态卡片 + 时间线式条目 + 彩色状态边条
+   ============================================================ */
 
 .command-log {
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background: #1e1e3a;
-  border-radius: 6px;
-  border: 1px solid #333;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
   overflow: hidden;
 }
 
+/* ---- 头部 ---- */
 .log-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.45rem 0.7rem;
-  border-bottom: 1px solid #333;
+  padding: 0.55rem 0.8rem;
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.015);
 }
 
 .log-header h3 {
   margin: 0;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #ddd;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
 }
 
 .log-clear-btn {
-  padding: 0.15rem 0.5rem;
-  font-size: 0.68rem;
-  border: 1px solid #555;
-  border-radius: 3px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
   background: transparent;
-  color: #999;
+  color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.2s ease;
 }
 
 .log-clear-btn:hover {
-  background: #333;
-  color: #eee;
+  background: rgba(255, 92, 114, 0.1);
+  border-color: rgba(255, 92, 114, 0.25);
+  color: var(--danger);
 }
 
+/* ---- 列表 ---- */
 .log-list {
   flex: 1;
   overflow-y: auto;
-  padding: 0.35rem;
+  padding: 0.45rem;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .log-empty {
   text-align: center;
-  color: #666;
-  padding: 1.5rem 0.8rem;
-  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 2rem 1rem;
+  font-size: 0.76rem;
+  line-height: 1.5;
 }
 
 /* ---- 单条日志 ---- */
-
 .log-entry {
-  padding: 0.4rem 0.5rem;
-  border-radius: 5px;
-  background: #252545;
-  border-left: 3px solid #555;
-  font-size: 0.74rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.72rem;
+  transition: background 0.2s ease;
+}
+
+.log-entry:hover {
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .log-entry.success {
-  border-left-color: #44cc44;
+  border-left-color: var(--success);
+  background: rgba(76, 216, 139, 0.03);
 }
 
 .log-entry.failed {
-  border-left-color: #ff4466;
-  background: #352535;
+  border-left-color: var(--danger);
+  background: rgba(255, 92, 114, 0.04);
 }
 
+/* ---- 日志头部行 ---- */
 .log-entry-header {
   display: flex;
   align-items: center;
@@ -86,59 +105,81 @@
 }
 
 .log-time {
-  font-size: 0.65rem;
-  color: #777;
-  font-family: monospace;
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  letter-spacing: 0.02em;
 }
 
+/* ---- 来源徽章 ---- */
 .source-badge {
-  font-size: 0.62rem;
-  padding: 0.1rem 0.35rem;
-  border-radius: 3px;
-  font-weight: 600;
+  font-size: 0.6rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .source-badge.keyword {
-  background: #1a3a1a;
-  color: #44cc44;
+  background: rgba(76, 216, 139, 0.12);
+  color: var(--success);
 }
 
 .source-badge.llm {
-  background: #1a1a3a;
-  color: #7788ff;
+  background: rgba(108, 124, 255, 0.12);
+  color: var(--accent);
 }
 
 .log-error-tag {
-  font-size: 0.62rem;
-  padding: 0.1rem 0.35rem;
-  border-radius: 3px;
-  background: #441a1a;
-  color: #ff4466;
+  font-size: 0.6rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-weight: 600;
+  background: rgba(255, 92, 114, 0.12);
+  color: var(--danger);
 }
 
+/* ---- 识别文本 ---- */
 .log-transcript {
-  color: #bbb;
+  color: var(--text-secondary);
   margin-bottom: 0.15rem;
+  font-size: 0.7rem;
+  line-height: 1.4;
 }
 
+.log-transcript em {
+  color: var(--text-primary);
+  font-style: normal;
+  font-weight: 500;
+}
+
+/* ---- 指令列表 ---- */
 .log-commands {
   display: flex;
   flex-wrap: wrap;
   gap: 0.2rem;
+  margin-top: 0.2rem;
 }
 
 .log-cmd-item {
   display: inline-block;
-  padding: 0.1rem 0.3rem;
-  border-radius: 3px;
-  background: #333355;
-  color: #ccd;
-  font-size: 0.7rem;
-  font-family: monospace;
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-weight: 500;
 }
 
+/* ---- 错误信息 ---- */
 .log-error {
-  margin-top: 0.2rem;
-  color: #ff6688;
-  font-size: 0.68rem;
+  margin-top: 0.25rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(255, 92, 114, 0.06);
+  color: var(--danger);
+  font-size: 0.65rem;
+  line-height: 1.4;
 }
