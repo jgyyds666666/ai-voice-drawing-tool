@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 1rem 0;
+  margin: 0.3rem 0;
 }
 
 .voice-button {
@@ -15,10 +15,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 160px;
-  height: 160px;
+  width: 110px;
+  height: 110px;
   border-radius: 50%;
-  border: 4px solid #555;
+  border: 3px solid #555;
   background: #2a2a4a;
   color: #ccc;
   cursor: pointer;
@@ -32,11 +32,11 @@
 .voice-button:hover:not(:disabled) {
   border-color: #7788ff;
   background: #333366;
-  transform: scale(1.03);
+  transform: scale(1.04);
 }
 
 .voice-button:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.94);
 }
 
 .voice-button:disabled {
@@ -47,7 +47,7 @@
 .voice-button.listening {
   border-color: #ff4466;
   background: #442233;
-  box-shadow: 0 0 30px rgba(255, 68, 102, 0.4);
+  box-shadow: 0 0 24px rgba(255, 68, 102, 0.4);
   animation: listeningPulse 1.5s ease-in-out infinite;
 }
 
@@ -64,22 +64,22 @@
 }
 
 .voice-icon {
-  font-size: 2.4rem;
+  font-size: 1.8rem;
   line-height: 1;
-  margin-bottom: 0.3rem;
-}
-
-.voice-label {
-  font-size: 0.95rem;
-  font-weight: 600;
   margin-bottom: 0.2rem;
 }
 
+.voice-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 0.15rem;
+}
+
 .voice-hint {
-  font-size: 0.7rem;
+  font-size: 0.62rem;
   color: #888;
   text-align: center;
-  padding: 0 0.5rem;
+  padding: 0 0.3rem;
 }
 
 /* ---- 脉冲波纹 ---- */
@@ -95,12 +95,12 @@
 
 .pulse-ring {
   position: absolute;
-  width: 160px;
-  height: 160px;
+  width: 110px;
+  height: 110px;
   border-radius: 50%;
   border: 3px solid rgba(255, 68, 102, 0.5);
-  top: -80px;
-  left: -80px;
+  top: -55px;
+  left: -55px;
   animation: pulseExpand 2s ease-out infinite;
 }
 
@@ -118,16 +118,16 @@
     opacity: 0.8;
   }
   100% {
-    transform: scale(2.4);
+    transform: scale(2.6);
     opacity: 0;
   }
 }
 
 @keyframes listeningPulse {
   0%, 100% {
-    box-shadow: 0 0 20px rgba(255, 68, 102, 0.3);
+    box-shadow: 0 0 16px rgba(255, 68, 102, 0.3);
   }
   50% {
-    box-shadow: 0 0 50px rgba(255, 68, 102, 0.7);
+    box-shadow: 0 0 40px rgba(255, 68, 102, 0.6);
   }
 }
