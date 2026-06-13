@@ -1,12 +1,13 @@
 // ============================================================
 // 阿里云 DashScope 语音识别服务（qwen3-asr-flash）
-// 使用多模态 API：base64 音频 → JSON 请求 → 转写文本
+// 使用 OpenAI 兼容端点（与 LLM 相同端点，不同模型）
 // 国内直连，替代被墙的 Web Speech API (Google)
-// 流程：MediaRecorder 录音 → Blob → base64 → DashScope 多模态 API
+// 流程：MediaRecorder 录音 → Blob → base64 → DashScope OpenAI 兼容 API
+// 参考文档：https://help.aliyun.com/zh/model-studio/non-realtime-speech-recognition-user-guide
 // ============================================================
 
-/** DashScope 多模态 API 端点 */
-const ASR_API_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
+/** DashScope OpenAI 兼容端点（LLM 和 ASR 共用） */
+const ASR_API_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions'
 
 /** ASR 模型 */
 const ASR_MODEL = 'qwen3-asr-flash'
@@ -153,7 +154,11 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 /**
- * 调用 DashScope 多模态 API 转录音频
+ * 调用 DashScope OpenAI 兼容 API 转录音频
+ *
+ * 使用 qwen3-asr-flash 模型，通过 input_audio 消息类型传入 base64 音频。
+ * 音频格式支持：webm/opus, mp3, wav, flac 等，最大 10MB。
+ *
  * @param audioBlob 录音的音频 blob
  * @returns 识别出的文本
  */
@@ -161,27 +166,31 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
   const apiKey = getAliyunApiKey()
   if (!apiKey) throw new Error('阿里云 API Key 未配置')
 
-  // Blob → base64
+  // Blob → base64（纯 base64，不含 data: 前缀）
   const base64Audio = await blobToBase64(audioBlob)
   const mimeType = audioBlob.type || 'audio/webm'
 
-  // 构造 JSON 请求体（多模态 API 格式）
+  // 构造请求体（OpenAI 兼容格式 + input_audio 消息类型）
+  // 参考：https://help.aliyun.com/zh/model-studio/non-realtime-speech-recognition-user-guide
   const body = JSON.stringify({
     model: ASR_MODEL,
-    input: {
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              audio: `data:${mimeType};base64,${base64Audio}`,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'input_audio',
+            input_audio: {
+              data: `data:${mimeType};base64,${base64Audio}`,
             },
-            {
-              text: '请将这段语音转写成文字，只输出转写结果，不要添加任何解释。如果是中文就说中文，如果是英文就说英文。',
-            },
-          ],
-        },
-      ],
+          },
+        ],
+      },
+    ],
+    stream: false,
+    asr_options: {
+      language: 'zh',        // 中文识别
+      enable_itn: false,     // 不启用逆文本正则化
     },
   })
 
@@ -220,23 +229,17 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
 
   const data = await response.json()
 
-  // 解析多模态 API 响应
-  const content = data?.output?.choices?.[0]?.message?.content
-  if (!content || !Array.isArray(content) || content.length === 0) {
-    console.error('[aliyunAsr] 无法解析响应:', data)
+  // 解析 OpenAI 兼容响应：choices[0].message.content 直接是识别文本
+  const content = data?.choices?.[0]?.message?.content
+  if (!content || typeof content !== 'string') {
+    console.error('[aliyunAsr] 无法解析响应:', JSON.stringify(data).substring(0, 500))
     throw new Error('语音识别响应格式异常')
   }
 
-  // 提取文本内容
-  const texts = content
-    .filter((item: { text?: string }) => typeof item.text === 'string')
-    .map((item: { text: string }) => item.text)
-    .join('')
-    .trim()
-
-  if (!texts) {
+  const text = content.trim()
+  if (!text) {
     throw new Error('语音识别结果为空（可能没有检测到语音）')
   }
 
-  return texts
+  return text
 }
