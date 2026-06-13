@@ -1,0 +1,133 @@
+/* ---- 语音按钮 ---- */
+
+.voice-button-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 1rem 0;
+}
+
+.voice-button {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  border: 4px solid #555;
+  background: #2a2a4a;
+  color: #ccc;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: all 0.2s ease;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.voice-button:hover:not(:disabled) {
+  border-color: #7788ff;
+  background: #333366;
+  transform: scale(1.03);
+}
+
+.voice-button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.voice-button:disabled {
+  cursor: not-allowed;
+}
+
+/* 录音中 */
+.voice-button.listening {
+  border-color: #ff4466;
+  background: #442233;
+  box-shadow: 0 0 30px rgba(255, 68, 102, 0.4);
+  animation: listeningPulse 1.5s ease-in-out infinite;
+}
+
+/* 处理中 */
+.voice-button.processing {
+  border-color: #ffaa44;
+  background: #443322;
+}
+
+.voice-button.unsupported {
+  border-color: #664444;
+  background: #332222;
+  cursor: not-allowed;
+}
+
+.voice-icon {
+  font-size: 2.4rem;
+  line-height: 1;
+  margin-bottom: 0.3rem;
+}
+
+.voice-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.voice-hint {
+  font-size: 0.7rem;
+  color: #888;
+  text-align: center;
+  padding: 0 0.5rem;
+}
+
+/* ---- 脉冲波纹 ---- */
+
+.pulse-rings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pulse-ring {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 68, 102, 0.5);
+  top: -80px;
+  left: -80px;
+  animation: pulseExpand 2s ease-out infinite;
+}
+
+.pulse-ring.delay-1 {
+  animation-delay: 0.6s;
+}
+
+.pulse-ring.delay-2 {
+  animation-delay: 1.2s;
+}
+
+@keyframes pulseExpand {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes listeningPulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(255, 68, 102, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 50px rgba(255, 68, 102, 0.7);
+  }
+}
