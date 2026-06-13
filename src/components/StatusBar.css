@@ -110,6 +110,34 @@
   font-size: 0.75rem;
   font-weight: 600;
   color: #999;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* 提供商行 */
+.settings-provider-row {
+  padding: 0.5rem;
+  background: #141430;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.settings-provider-row.active-provider {
+  border-color: #448866;
+  background: #141a30;
+}
+
+.active-tag {
+  font-size: 0.6rem;
+  font-weight: 500;
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  background: #1a3a2a;
+  color: #44cc66;
 }
 
 .settings-input-row {

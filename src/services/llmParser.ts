@@ -1,6 +1,6 @@
 // ============================================================
-// DeepSeek LLM 解析器 — 复杂语音指令的 AI 解析通道
-// 当关键词匹配失败时使用，将自然语言转为 DrawingCommand[]
+// LLM 解析器 — 多提供商支持（阿里云 Qwen / DeepSeek）
+// 自然语言 → DrawingCommand[]，双通道调度（关键词 → LLM fallback）
 // ============================================================
 
 /// <reference types="vite/client" />
@@ -8,72 +8,130 @@
 import type { DrawingCommand, ParseResult } from '../types/commands'
 import { SYSTEM_PROMPT } from '../constants/prompts'
 
-/** DeepSeek API 端点（OpenAI 兼容） */
-const API_URL = 'https://api.deepseek.com/v1/chat/completions'
+// ---- 提供商配置 ----
 
-/** localStorage key for runtime API key */
-const STORAGE_KEY = 'deepseek_api_key'
+type LlmProvider = 'aliyun' | 'deepseek'
 
-/** 获取 API Key（优先运行时 → 环境变量） */
-function getApiKey(): string {
-  // 优先使用页面配置的 API Key（localStorage）
-  if (typeof localStorage !== 'undefined') {
-    const runtime = localStorage.getItem(STORAGE_KEY)
-    if (runtime) return runtime
-  }
-  return import.meta.env.VITE_DEEPSEEK_API_KEY ?? ''
+interface ProviderConfig {
+  name: string
+  label: string
+  apiUrl: string
+  model: string
+  /** localStorage key 前缀 */
+  storageKey: string
+  /** 环境变量 key */
+  envKey: string
 }
 
-/** 是否配置了 API Key */
+const PROVIDERS: Record<LlmProvider, ProviderConfig> = {
+  aliyun: {
+    name: 'aliyun',
+    label: '阿里云 Qwen-Plus',
+    apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+    model: 'qwen-plus',
+    storageKey: 'aliyun_api_key',
+    envKey: 'VITE_ALIYUN_API_KEY',
+  },
+  deepseek: {
+    name: 'deepseek',
+    label: 'DeepSeek',
+    apiUrl: 'https://api.deepseek.com/v1/chat/completions',
+    model: 'deepseek-chat',
+    storageKey: 'deepseek_api_key',
+    envKey: 'VITE_DEEPSEEK_API_KEY',
+  },
+}
+
+// ---- 活动提供商检测 ----
+
+/** 获取当前活动的 LLM 提供商（优先阿里云） */
+export function getActiveProvider(): LlmProvider | null {
+  if (getProviderApiKey('aliyun')) return 'aliyun'
+  if (getProviderApiKey('deepseek')) return 'deepseek'
+  return null
+}
+
+/** 获取当前活动提供商的配置 */
+export function getActiveProviderConfig(): ProviderConfig | null {
+  const provider = getActiveProvider()
+  return provider ? PROVIDERS[provider] : null
+}
+
+/** 是否配置了任意 LLM API Key */
 export function hasApiKey(): boolean {
-  return getApiKey().length > 0
+  return getActiveProvider() !== null
+}
+
+// ---- API Key 管理 ----
+
+/** 获取指定提供商的 API Key（优先运行时 → 环境变量） */
+function getProviderApiKey(provider: LlmProvider): string {
+  const config = PROVIDERS[provider]
+  if (typeof localStorage !== 'undefined') {
+    const runtime = localStorage.getItem(config.storageKey)
+    if (runtime) return runtime
+  }
+  // 从 import.meta.env 读取
+  const envVal = (import.meta.env as Record<string, string | undefined>)[config.envKey]
+  return envVal ?? ''
 }
 
 /** 保存运行时 API Key 到 localStorage */
-export function setRuntimeApiKey(key: string): void {
+export function setRuntimeApiKey(provider: LlmProvider, key: string): void {
   if (typeof localStorage !== 'undefined') {
-    if (key) {
-      localStorage.setItem(STORAGE_KEY, key)
-    } else {
-      localStorage.removeItem(STORAGE_KEY)
-    }
+    const storageKey = PROVIDERS[provider].storageKey
+    if (key) localStorage.setItem(storageKey, key)
+    else localStorage.removeItem(storageKey)
   }
 }
 
 /** 获取运行时 API Key（用于 UI 回显） */
-export function getRuntimeApiKey(): string {
+export function getRuntimeApiKey(provider: LlmProvider): string {
   if (typeof localStorage !== 'undefined') {
-    return localStorage.getItem(STORAGE_KEY) ?? ''
+    return localStorage.getItem(PROVIDERS[provider].storageKey) ?? ''
   }
   return ''
 }
 
+/** 获取所有提供商的运行时 API Key（用于 StatusBar 批量检查） */
+export function getAllRuntimeKeys(): Record<LlmProvider, string> {
+  return {
+    aliyun: getRuntimeApiKey('aliyun'),
+    deepseek: getRuntimeApiKey('deepseek'),
+  }
+}
+
+// ---- LLM 解析 ----
+
 /**
- * 调用 DeepSeek API 解析语音输入
+ * 调用 LLM 解析语音输入（自动选择活动提供商）
  * @param text 语音识别文本
  * @returns ParseResult
  */
 export async function parseWithLLM(text: string): Promise<ParseResult> {
-  const apiKey = getApiKey()
+  const provider = getActiveProvider()
 
-  if (!apiKey) {
+  if (!provider) {
     return {
       success: false,
       commands: [],
-      message: 'DeepSeek API Key 未配置，请在 .env 文件中设置 VITE_DEEPSEEK_API_KEY',
+      message: '未配置任何 AI API Key。请在 .env 中设置 VITE_ALIYUN_API_KEY 或 VITE_DEEPSEEK_API_KEY，或在页面设置面板中配置。',
       source: 'llm',
     }
   }
 
+  const config = PROVIDERS[provider]
+  const apiKey = getProviderApiKey(provider)
+
   try {
-    const response = await fetch(API_URL, {
+    const response = await fetch(config.apiUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'deepseek-chat',
+        model: config.model,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: text },
@@ -85,11 +143,11 @@ export async function parseWithLLM(text: string): Promise<ParseResult> {
 
     if (!response.ok) {
       const errorBody = await response.text().catch(() => 'Unknown')
-      console.error('[llmParser] API 请求失败:', response.status, errorBody)
+      console.error(`[llmParser] ${config.label} API 请求失败:`, response.status, errorBody)
       return {
         success: false,
         commands: [],
-        message: `API 请求失败 (${response.status})：${errorBody.substring(0, 100)}`,
+        message: `${config.label} API 请求失败 (${response.status})：${errorBody.substring(0, 100)}`,
         source: 'llm',
       }
     }
@@ -138,16 +196,16 @@ export async function parseWithLLM(text: string): Promise<ParseResult> {
     return {
       success: true,
       commands: validCommands,
-      message: `LLM 解析成功：${text.substring(0, 20)} → ${validCommands.length} 条指令`,
+      message: `${config.label} 解析成功：${text.substring(0, 20)} → ${validCommands.length} 条指令`,
       source: 'llm',
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    console.error('[llmParser] 解析异常:', msg)
+    console.error(`[llmParser] ${config.label} 解析异常:`, msg)
     return {
       success: false,
       commands: [],
-      message: `LLM 解析异常：${msg}`,
+      message: `${config.label} 解析异常：${msg}`,
       source: 'llm',
     }
   }

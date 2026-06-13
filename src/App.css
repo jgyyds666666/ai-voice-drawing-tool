@@ -132,6 +132,18 @@ body {
   color: #484;
 }
 
+/* ASR 处理中——橙色边框 */
+.text-input.processing-transcript {
+  border-color: #ffaa44;
+  background: #2a201a;
+  color: #fca;
+  box-shadow: 0 0 10px rgba(255, 170, 68, 0.15);
+}
+
+.text-input.processing-transcript::placeholder {
+  color: #864;
+}
+
 .text-send-btn {
   width: 38px;
   height: 38px;
@@ -170,12 +182,21 @@ body {
   animation: fadeInUp 0.25s ease-out;
 }
 
+.listening-indicator.processing {
+  color: #ffaa44;
+}
+
 .listening-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #44cc44;
   animation: blink 0.8s ease-in-out infinite;
+}
+
+.listening-dot.processing-dot {
+  background: #ffaa44;
+  animation: blink 0.5s ease-in-out infinite;
 }
 
 @keyframes fadeInUp {

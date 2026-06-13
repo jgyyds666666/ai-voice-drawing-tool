@@ -145,29 +145,31 @@ function App() {
           <input
             ref={inputRef}
             type="text"
-            className={`text-input ${speech.isListening ? 'live-transcript' : ''}`}
+            className={`text-input ${speech.isListening ? 'live-transcript' : ''} ${speech.isProcessing ? 'processing-transcript' : ''}`}
             placeholder={
               speech.isListening
                 ? '🎙️ 正在聆听，请说话...'
-                : speech.supported
-                  ? '在此输入绘图指令，或按住下方按钮说话'
-                  : '输入绘图指令后按回车，例如："画一个红色的圆"'
+                : speech.isProcessing
+                  ? '⏳ AI 正在识别语音...'
+                  : speech.supported
+                    ? '在此输入绘图指令，或按住下方按钮说话'
+                    : '输入绘图指令后按回车，例如："画一个红色的圆"'
             }
             value={textInput}
             onChange={e => setTextInput(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter') handleTextSubmit()
             }}
-            disabled={parserState.isProcessing}
+            disabled={parserState.isProcessing || speech.isProcessing}
             readOnly={speech.isListening}
           />
           <button
             className="text-send-btn"
             onClick={handleTextSubmit}
-            disabled={parserState.isProcessing || !textInput.trim()}
+            disabled={parserState.isProcessing || speech.isProcessing || !textInput.trim()}
             title="发送指令"
           >
-            {parserState.isProcessing ? '⏳' : '📤'}
+            {parserState.isProcessing || speech.isProcessing ? '⏳' : '📤'}
           </button>
         </div>
 
@@ -176,13 +178,20 @@ function App() {
           <div className="listening-indicator">
             <span className="listening-dot" />
             正在聆听中... 松开按钮结束
+            {speech.asrProvider === 'aliyun' && ' (阿里云 ASR)'}
+          </div>
+        )}
+        {speech.isProcessing && (
+          <div className="listening-indicator processing">
+            <span className="listening-dot processing-dot" />
+            ⏳ AI 正在识别语音内容...
           </div>
         )}
 
         {/* ---- 语音按钮 ---- */}
         <VoiceButton
           isListening={speech.isListening}
-          isProcessing={parserState.isProcessing}
+          isProcessing={parserState.isProcessing || speech.isProcessing}
           supported={speech.supported}
           onStart={handleVoiceStart}
           onStop={handleVoiceStop}
