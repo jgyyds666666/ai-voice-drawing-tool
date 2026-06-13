@@ -312,6 +312,7 @@ function cleanCommand(cmd: Record<string, unknown>): DrawingCommand | null {
         fontSize: typeof params.fontSize === 'number' ? params.fontSize : undefined,
         fontFamily: typeof params.fontFamily === 'string' ? params.fontFamily : undefined,
         pathData: typeof params.pathData === 'string' ? params.pathData : undefined,
+        opacity: typeof params.opacity === 'number' ? params.opacity : undefined,
       },
     }
     return drawCmd

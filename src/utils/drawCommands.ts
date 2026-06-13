@@ -131,6 +131,13 @@ function executeDrawAction(
   const p = command.params
   const color = p.color ?? DEFAULT_DRAW_PARAMS.color
   const strokeWidth = p.strokeWidth ?? DEFAULT_DRAW_PARAMS.strokeWidth
+  const opacity = p.opacity ?? 1
+  const defaultShadow = new fabric.Shadow({
+    color: 'rgba(0,0,0,0.3)',
+    blur: 8,
+    offsetX: 3,
+    offsetY: 3,
+  })
 
   switch (command.target) {
     case 'circle': {
@@ -145,6 +152,8 @@ function executeDrawAction(
         fill: color,
         stroke: '#222',
         strokeWidth,
+        shadow: defaultShadow,
+        opacity,
         selectable: false,
         evented: false,
       })
@@ -166,6 +175,8 @@ function executeDrawAction(
         fill: color,
         stroke: '#222',
         strokeWidth,
+        shadow: defaultShadow,
+        opacity,
         selectable: false,
         evented: false,
         rx: 2,
@@ -189,6 +200,8 @@ function executeDrawAction(
         fill: color,
         stroke: '#222',
         strokeWidth,
+        shadow: defaultShadow,
+        opacity,
         selectable: false,
         evented: false,
       })
@@ -205,6 +218,8 @@ function executeDrawAction(
       const line = new fabric.Line([x1, y1, x2, y2], {
         stroke: color,
         strokeWidth: Math.max(strokeWidth, 2),
+        shadow: defaultShadow,
+        opacity,
         selectable: false,
         evented: false,
       })
@@ -226,6 +241,8 @@ function executeDrawAction(
         fill: color,
         stroke: '#222',
         strokeWidth,
+        shadow: defaultShadow,
+        opacity,
         selectable: false,
         evented: false,
       })
@@ -245,6 +262,8 @@ function executeDrawAction(
         fill: color,
         stroke: '#222',
         strokeWidth,
+        shadow: defaultShadow,
+        opacity,
         selectable: false,
         evented: false,
       })
@@ -267,6 +286,8 @@ function executeDrawAction(
         fill: color,
         stroke: '#222',
         strokeWidth,
+        shadow: defaultShadow,
+        opacity,
         selectable: false,
         evented: false,
       })
@@ -287,6 +308,7 @@ function executeDrawAction(
         fontSize,
         fontFamily,
         fill: color,
+        opacity,
         selectable: false,
         evented: false,
       })

@@ -132,8 +132,8 @@ export function matchKeywords(text: string): ParseResult {
     return {
       success: true,
       commands: applyCompositeCustom([
-        { action: 'draw', target: 'rectangle', params: { color: '#886644', x: 350, y: 280, width: 100, height: 80, strokeWidth: 2 } },
-        { action: 'draw', target: 'triangle', params: { color: '#ff4444', x: 400, y: 240, size: 120, strokeWidth: 2 } },
+        { action: 'draw', target: 'rectangle', params: { color: '#a1887f', x: 350, y: 280, width: 100, height: 80, strokeWidth: 2 } },
+        { action: 'draw', target: 'triangle', params: { color: '#e57373', x: 400, y: 240, size: 120, strokeWidth: 2 } },
       ]),
       message: `关键词匹配：房子 → 矩形+三角形`,
       source: 'keyword',
@@ -145,8 +145,8 @@ export function matchKeywords(text: string): ParseResult {
     return {
       success: true,
       commands: applyCompositeCustom([
-        { action: 'draw', target: 'rectangle', params: { color: '#886644', x: 385, y: 350, width: 30, height: 80, strokeWidth: 2 } },
-        { action: 'draw', target: 'circle', params: { color: '#44cc44', x: 400, y: 300, radius: 60, strokeWidth: 2 } },
+        { action: 'draw', target: 'rectangle', params: { color: '#a1887f', x: 385, y: 350, width: 30, height: 80, strokeWidth: 2 } },
+        { action: 'draw', target: 'circle', params: { color: '#81c784', x: 400, y: 300, radius: 60, strokeWidth: 2 } },
       ]),
       message: `关键词匹配：树 → 矩形+圆形`,
       source: 'keyword',
@@ -155,7 +155,7 @@ export function matchKeywords(text: string): ParseResult {
 
   // Sun: circle + 4 rays
   if (/太阳|阳光/.test(trimmed)) {
-    const sunColor = customColor ?? '#ffdd44'
+    const sunColor = customColor ?? '#fff176'
     const scale = customSizeFactor
     const r = Math.round(50 * scale)
     const innerR = Math.round(60 * scale)
@@ -176,11 +176,11 @@ export function matchKeywords(text: string): ParseResult {
 
   // Flower: center + 5 petals
   if (/花[朵]?|花朵|小花/.test(trimmed)) {
-    const petalColor = customColor ?? '#ff88cc'
+    const petalColor = customColor ?? '#f06292'
     return {
       success: true,
       commands: applyCompositeCustom([
-        { action: 'draw', target: 'circle', params: { color: '#ffdd44', x: 400, y: 300, radius: 15, strokeWidth: 1 } },
+        { action: 'draw', target: 'circle', params: { color: '#fff176', x: 400, y: 300, radius: 15, strokeWidth: 1 } },
         { action: 'draw', target: 'circle', params: { color: petalColor, x: 400, y: 258, radius: 20, strokeWidth: 1 } },
         { action: 'draw', target: 'circle', params: { color: petalColor, x: 400, y: 342, radius: 20, strokeWidth: 1 } },
         { action: 'draw', target: 'circle', params: { color: petalColor, x: 358, y: 300, radius: 20, strokeWidth: 1 } },
@@ -210,7 +210,7 @@ export function matchKeywords(text: string): ParseResult {
     return {
       success: true,
       commands: applyCompositeCustom([
-        { action: 'draw', target: 'circle', params: { color: '#ffdd44', x: 400, y: 300, radius: 60, strokeWidth: 2 } },
+        { action: 'draw', target: 'circle', params: { color: '#fff176', x: 400, y: 300, radius: 60, strokeWidth: 2 } },
         { action: 'draw', target: 'circle', params: { color: '#333333', x: 375, y: 280, radius: 5, strokeWidth: 0 } },
         { action: 'draw', target: 'circle', params: { color: '#333333', x: 425, y: 280, radius: 5, strokeWidth: 0 } },
         { action: 'draw', target: 'line', params: { color: '#333333', x: 375, y: 318, x2: 425, y2: 318, strokeWidth: 2 } },
@@ -238,11 +238,11 @@ export function matchKeywords(text: string): ParseResult {
 
   // Flag: pole line + flag rectangle
   if (/旗[子帜]?|旗帜/.test(trimmed)) {
-    const flagColor = customColor ?? '#ff4444'
+    const flagColor = customColor ?? '#e57373'
     return {
       success: true,
       commands: applyCompositeCustom([
-        { action: 'draw', target: 'line', params: { color: '#888888', x: 340, y: 360, x2: 340, y2: 200, strokeWidth: 3 } },
+        { action: 'draw', target: 'line', params: { color: '#b0bec5', x: 340, y: 360, x2: 340, y2: 200, strokeWidth: 3 } },
         { action: 'draw', target: 'rectangle', params: { color: flagColor, x: 340, y: 200, width: 80, height: 55, strokeWidth: 1 } },
       ]),
       message: `关键词匹配：旗子 → 线条+矩形`,

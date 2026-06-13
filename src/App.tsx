@@ -146,6 +146,10 @@ function App() {
 
     streamParseWithLLM(trimmed, {
       onCommand: (cmd) => {
+        // 🔥 首个图形到达即 TTS 反馈（不等全部画完）
+        if (collectedCommands.length === 0) {
+          speech.speak('好的')
+        }
         collectedCommands.push(cmd)
         // 🔥 逐笔发送到画布 — 触发增量绘图
         setStreamingCommand({ ...cmd })
@@ -161,8 +165,6 @@ function App() {
         })
         setStreamingCommand(null)  // 流结束 → 重置
         setIsParsing(false)
-        const count = finalCommands.length
-        speech.speak(count === 1 ? '好的' : `好的，执行 ${count} 条指令`)
       },
       onError: (error) => {
         parserActions.addLog({
