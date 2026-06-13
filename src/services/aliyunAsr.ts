@@ -1,14 +1,15 @@
 // ============================================================
-// 阿里云 DashScope 语音识别服务（paraformer-v2）
-// 用于国内网络环境，替代被墙的 Web Speech API (Google)
-// 流程：MediaRecorder 录音 → AudioContext 转 WAV → DashScope API
+// 阿里云 DashScope 语音识别服务（qwen3-asr-flash）
+// 使用多模态 API：base64 音频 → JSON 请求 → 转写文本
+// 国内直连，替代被墙的 Web Speech API (Google)
+// 流程：MediaRecorder 录音 → Blob → base64 → DashScope 多模态 API
 // ============================================================
 
-/** DashScope ASR API 端点 */
-const ASR_API_URL = 'https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription'
+/** DashScope 多模态 API 端点 */
+const ASR_API_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
 
-/** ASR 模型（paraformer-v2 实测可用，国内直连） */
-const ASR_MODEL = 'paraformer-v2'
+/** ASR 模型 */
+const ASR_MODEL = 'qwen3-asr-flash'
 
 /** localStorage key for runtime Aliyun API key */
 const STORAGE_KEY = 'aliyun_api_key'
@@ -51,13 +52,11 @@ export interface RecorderHandle {
 
 /**
  * 启动录音（MediaRecorder API）
- * @returns RecorderHandle，调用 stop() 获取音频 Blob
  */
 export function startRecording(): RecorderHandle {
   let mediaRecorder: MediaRecorder | null = null
   const chunks: BlobPart[] = []
 
-  // 通过回调方式的 promise
   let resolveStop: (blob: Blob) => void
   let rejectStop: (err: Error) => void
   const stopPromise = new Promise<Blob>((resolve, reject) => {
@@ -68,12 +67,11 @@ export function startRecording(): RecorderHandle {
   navigator.mediaDevices
     .getUserMedia({ audio: true })
     .then((stream) => {
-      // 优先使用 WAV 兼容格式，否则回退到浏览器默认
       const mimeType = getSupportedMimeType()
 
       const recorder = new MediaRecorder(stream, {
         mimeType,
-        audioBitsPerSecond: 16000, // 16kbps 语音足够了
+        audioBitsPerSecond: 16000,
       })
 
       recorder.ondataavailable = (event) => {
@@ -83,14 +81,11 @@ export function startRecording(): RecorderHandle {
       }
 
       recorder.onstop = () => {
-        // 停止所有音轨
         stream.getTracks().forEach((track) => track.stop())
-
         if (chunks.length === 0) {
           rejectStop(new Error('No audio data recorded'))
           return
         }
-
         const blob = new Blob(chunks, { type: mimeType || 'audio/webm' })
         resolveStop(blob)
       }
@@ -109,14 +104,9 @@ export function startRecording(): RecorderHandle {
 
   return {
     stop: async () => {
-      if (!mediaRecorder) {
-        // recorder hasn't started yet or failed
-        return stopPromise
-      }
+      if (!mediaRecorder) return stopPromise
       if (mediaRecorder.state === 'recording') {
-        // Request data now (before stop to capture remaining data)
         mediaRecorder.requestData()
-        // Small delay to let dataavailable fire
         await new Promise(r => setTimeout(r, 50))
         mediaRecorder.stop()
       }
@@ -130,7 +120,7 @@ export function startRecording(): RecorderHandle {
   }
 }
 
-/** 获取浏览器支持的 MIME 类型（优先 WAV 兼容格式） */
+/** 获取浏览器支持的 MIME 类型 */
 function getSupportedMimeType(): string | undefined {
   const types = [
     'audio/webm;codecs=opus',
@@ -141,159 +131,112 @@ function getSupportedMimeType(): string | undefined {
   for (const t of types) {
     if (MediaRecorder.isTypeSupported(t)) return t
   }
-  return undefined // fallback to browser default
+  return undefined
 }
 
 /**
- * 将音频 Blob 转换为 WAV 格式（PCM 16-bit, mono, 16kHz）
- * DashScope ASR 对 WAV 格式支持最好
+ * 将 Blob 转为 base64 字符串（不含 data: 前缀）
  */
-async function blobToWav(blob: Blob): Promise<Blob> {
-  const audioContext = new AudioContext({ sampleRate: 16000 })
-
-  try {
-    const arrayBuffer = await blob.arrayBuffer()
-    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer)
-
-    // 重采样到 16kHz mono
-    const targetSampleRate = 16000
-    const offlineCtx = new OfflineAudioContext(
-      1, // mono
-      Math.ceil(audioBuffer.duration * targetSampleRate),
-      targetSampleRate,
-    )
-    const source = offlineCtx.createBufferSource()
-    source.buffer = audioBuffer
-    source.connect(offlineCtx.destination)
-    source.start()
-    const rendered = await offlineCtx.startRendering()
-
-    // 转换为 PCM 16-bit WAV
-    const pcmData = rendered.getChannelData(0)
-    const wavBuffer = encodeWav(pcmData, targetSampleRate)
-
-    return new Blob([wavBuffer], { type: 'audio/wav' })
-  } finally {
-    audioContext.close()
-  }
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      const result = reader.result as string
+      // 去掉 "data:...;base64," 前缀
+      const base64 = result.split(',')[1]
+      if (base64) resolve(base64)
+      else reject(new Error('Failed to convert blob to base64'))
+    }
+    reader.onerror = () => reject(new Error('FileReader error'))
+    reader.readAsDataURL(blob)
+  })
 }
 
 /**
- * 将 PCM float32 数据编码为 WAV 文件（16-bit PCM）
- */
-function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
-  const numChannels = 1
-  const bitsPerSample = 16
-  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8
-  const blockAlign = (numChannels * bitsPerSample) / 8
-  const dataSize = samples.length * blockAlign
-  const headerSize = 44
-  const buffer = new ArrayBuffer(headerSize + dataSize)
-  const view = new DataView(buffer)
-
-  // RIFF header
-  writeString(view, 0, 'RIFF')
-  view.setUint32(4, 36 + dataSize, true)
-  writeString(view, 8, 'WAVE')
-
-  // fmt chunk
-  writeString(view, 12, 'fmt ')
-  view.setUint32(16, 16, true) // chunk size
-  view.setUint16(20, 1, true) // PCM format
-  view.setUint16(22, numChannels, true)
-  view.setUint32(24, sampleRate, true)
-  view.setUint32(28, byteRate, true)
-  view.setUint16(32, blockAlign, true)
-  view.setUint16(34, bitsPerSample, true)
-
-  // data chunk
-  writeString(view, 36, 'data')
-  view.setUint32(40, dataSize, true)
-
-  // PCM samples (float32 → int16)
-  let offset = 44
-  for (let i = 0; i < samples.length; i++) {
-    const sample = samples[i] ?? 0
-    const s = Math.max(-1, Math.min(1, sample))
-    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true)
-    offset += 2
-  }
-
-  return buffer
-}
-
-function writeString(view: DataView, offset: number, str: string): void {
-  for (let i = 0; i < str.length; i++) {
-    view.setUint8(offset + i, str.charCodeAt(i))
-  }
-}
-
-/** ASR 响应类型 */
-interface AsrResponse {
-  output?: {
-    task_status?: string
-    results?: Array<{ transcript?: string }>
-  }
-  message?: string
-}
-
-/**
- * 调用 DashScope ASR API 转录音频
+ * 调用 DashScope 多模态 API 转录音频
  * @param audioBlob 录音的音频 blob
  * @returns 识别出的文本
  */
 export async function transcribeAudio(audioBlob: Blob): Promise<string> {
   const apiKey = getAliyunApiKey()
-  if (!apiKey) {
-    throw new Error('阿里云 API Key 未配置')
-  }
+  if (!apiKey) throw new Error('阿里云 API Key 未配置')
 
-  // 先转为 WAV 格式（DashScope 对 WAV 支持最好）
-  let wavBlob: Blob
-  try {
-    wavBlob = await blobToWav(audioBlob)
-  } catch (err) {
-    console.warn('[aliyunAsr] WAV 转换失败，尝试直接发送原始格式:', err)
-    wavBlob = audioBlob
-  }
+  // Blob → base64
+  const base64Audio = await blobToBase64(audioBlob)
+  const mimeType = audioBlob.type || 'audio/webm'
 
-  // 构造 form-data（DashScope ASR 要求）
-  const formData = new FormData()
-  formData.append('model', ASR_MODEL)
-  formData.append('file', wavBlob, 'recording.wav')
-  formData.append('format', 'wav')
-  formData.append('sample_rate', '16000')
+  // 构造 JSON 请求体（多模态 API 格式）
+  const body = JSON.stringify({
+    model: ASR_MODEL,
+    input: {
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              audio: `data:${mimeType};base64,${base64Audio}`,
+            },
+            {
+              text: '请将这段语音转写成文字，只输出转写结果，不要添加任何解释。如果是中文就说中文，如果是英文就说英文。',
+            },
+          ],
+        },
+      ],
+    },
+  })
 
   const response = await fetch(ASR_API_URL, {
     method: 'POST',
     headers: {
+      'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
-      // ⚠️ 不要手动设置 Content-Type，浏览器会自动生成带 boundary 的 multipart/form-data
     },
-    body: formData,
+    body,
   })
 
   if (!response.ok) {
-    const errorBody = await response.text().catch(() => 'Unknown error')
-    console.error('[aliyunAsr] API 请求失败:', response.status, errorBody)
-    throw new Error(`语音识别 API 请求失败 (${response.status}): ${errorBody.substring(0, 100)}`)
-  }
+    const errorText = await response.text().catch(() => 'Unknown error')
+    console.error('[aliyunAsr] API 请求失败:', response.status, errorText)
 
-  const data: AsrResponse = await response.json()
-
-  if (data.output?.task_status === 'SUCCEEDED' && data.output.results?.length) {
-    const transcript = data.output.results
-      .map((r) => r.transcript ?? '')
-      .join('')
-      .trim()
-    if (!transcript) {
-      throw new Error('语音识别结果为空（可能没有检测到语音）')
+    if (response.status === 400) {
+      try {
+        const errJson = JSON.parse(errorText)
+        if (errJson.code === 'Throttling.AllocationQuota') {
+          throw new Error('阿里云 API 免费额度已用完。请在阿里云控制台关闭"仅使用免费额度"模式或充值。')
+        }
+        throw new Error(`语音识别失败: ${errJson.message ?? errorText.substring(0, 80)}`)
+      } catch (e) {
+        if (e instanceof Error && e.message !== errorText.substring(0, 80)) throw e
+        throw new Error(`语音识别 API 请求失败 (${response.status}): ${errorText.substring(0, 100)}`)
+      }
     }
-    return transcript
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('阿里云 API Key 无效或已过期，请检查更新。')
+    }
+
+    throw new Error(`语音识别 API 请求失败 (${response.status}): ${errorText.substring(0, 100)}`)
   }
 
-  // 失败
-  const msg = data.message ?? data.output?.task_status ?? 'Unknown error'
-  console.error('[aliyunAsr] 识别失败:', data)
-  throw new Error(`语音识别失败: ${msg}`)
+  const data = await response.json()
+
+  // 解析多模态 API 响应
+  const content = data?.output?.choices?.[0]?.message?.content
+  if (!content || !Array.isArray(content) || content.length === 0) {
+    console.error('[aliyunAsr] 无法解析响应:', data)
+    throw new Error('语音识别响应格式异常')
+  }
+
+  // 提取文本内容
+  const texts = content
+    .filter((item: { text?: string }) => typeof item.text === 'string')
+    .map((item: { text: string }) => item.text)
+    .join('')
+    .trim()
+
+  if (!texts) {
+    throw new Error('语音识别结果为空（可能没有检测到语音）')
+  }
+
+  return texts
 }

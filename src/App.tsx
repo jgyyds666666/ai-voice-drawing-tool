@@ -118,7 +118,7 @@ function App() {
           <div className="listening-indicator">
             <span className="listening-dot" />
             正在聆听中... 松开按钮结束
-            {speech.asrProvider === 'aliyun' && ' (阿里云 paraformer-v2)'}
+            {speech.asrProvider === 'aliyun' && ' (阿里云 qwen3-asr-flash)'}
           </div>
         )}
         {speech.isProcessing && (
