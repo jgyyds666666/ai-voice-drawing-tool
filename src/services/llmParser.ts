@@ -11,14 +11,41 @@ import { SYSTEM_PROMPT } from '../constants/prompts'
 /** DeepSeek API 端点（OpenAI 兼容） */
 const API_URL = 'https://api.deepseek.com/v1/chat/completions'
 
-/** 获取 API Key（从 Vite 环境变量） */
+/** localStorage key for runtime API key */
+const STORAGE_KEY = 'deepseek_api_key'
+
+/** 获取 API Key（优先运行时 → 环境变量） */
 function getApiKey(): string {
+  // 优先使用页面配置的 API Key（localStorage）
+  if (typeof localStorage !== 'undefined') {
+    const runtime = localStorage.getItem(STORAGE_KEY)
+    if (runtime) return runtime
+  }
   return import.meta.env.VITE_DEEPSEEK_API_KEY ?? ''
 }
 
 /** 是否配置了 API Key */
 export function hasApiKey(): boolean {
   return getApiKey().length > 0
+}
+
+/** 保存运行时 API Key 到 localStorage */
+export function setRuntimeApiKey(key: string): void {
+  if (typeof localStorage !== 'undefined') {
+    if (key) {
+      localStorage.setItem(STORAGE_KEY, key)
+    } else {
+      localStorage.removeItem(STORAGE_KEY)
+    }
+  }
+}
+
+/** 获取运行时 API Key（用于 UI 回显） */
+export function getRuntimeApiKey(): string {
+  if (typeof localStorage !== 'undefined') {
+    return localStorage.getItem(STORAGE_KEY) ?? ''
+  }
+  return ''
 }
 
 /**
