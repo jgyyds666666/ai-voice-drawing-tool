@@ -78,7 +78,6 @@ function executeCanvasAction(
       canvas.backgroundColor = DEFAULT_DRAW_PARAMS.color === '#333333'
         ? '#1a1a2e'
         : canvas.backgroundColor ?? '#1a1a2e'
-      canvas.renderAll()
       return '画布已清空'
     }
 
@@ -86,7 +85,6 @@ function executeCanvasAction(
       const objects = canvas.getObjects()
       if (objects.length > 0) {
         canvas.remove(objects[objects.length - 1]!)
-        canvas.renderAll()
         return '已撤销上一步'
       }
       return '没有可撤销的操作'
@@ -95,7 +93,6 @@ function executeCanvasAction(
     case 'setBackground': {
       const color = command.params?.color ?? '#1a1a2e'
       canvas.backgroundColor = color
-      canvas.renderAll()
       return `背景色已设为 ${color}`
     }
 
@@ -130,7 +127,6 @@ function executeDrawAction(
         evented: false,
       })
       canvas.add(circle)
-      canvas.renderAll()
       return `绘制圆形 (${cx},${cy}) r=${radius} ${color}`
     }
 
@@ -154,7 +150,6 @@ function executeDrawAction(
         ry: 2,
       })
       canvas.add(rect)
-      canvas.renderAll()
       return `绘制矩形 (${rx},${ry}) ${width}×${height} ${color}`
     }
 
@@ -176,7 +171,6 @@ function executeDrawAction(
         evented: false,
       })
       canvas.add(triangle)
-      canvas.renderAll()
       return `绘制三角形 (${tx},${ty}) size=${size} ${color}`
     }
 
@@ -193,7 +187,6 @@ function executeDrawAction(
         evented: false,
       })
       canvas.add(line)
-      canvas.renderAll()
       return `绘制直线 (${x1},${y1})→(${x2},${y2}) ${color}`
     }
 
