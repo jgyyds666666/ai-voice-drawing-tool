@@ -26,9 +26,9 @@ interface ProviderConfig {
 const PROVIDERS: Record<LlmProvider, ProviderConfig> = {
   aliyun: {
     name: 'aliyun',
-    label: '阿里云 Qwen-Plus',
+    label: '阿里云 qwen3.7-plus',
     apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
-    model: 'qwen-plus',
+    model: 'qwen3.7-plus',
     storageKey: 'aliyun_api_key',
     envKey: 'VITE_ALIYUN_API_KEY',
   },
@@ -137,7 +137,6 @@ export async function parseWithLLM(text: string): Promise<ParseResult> {
           { role: 'user', content: text },
         ],
         temperature: 0.1,  // 低温度 → 更确定性的输出
-        max_tokens: 2048,
       }),
     })
 
