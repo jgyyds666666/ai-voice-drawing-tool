@@ -32,8 +32,22 @@ export function executeDrawCommand(
 export function executeCommands(
   canvas: FabricCanvas,
   commands: DrawingCommand[],
-  fabric: typeof import('fabric')
+  fabric: typeof import('fabric'),
+  options?: { autoClear?: boolean }
 ): string[] {
+  // 批量执行时暂停自动渲染，避免中间态闪烁，最后统一渲染一次
+  const prevRenderOnAddRemove = canvas.renderOnAddRemove
+  canvas.renderOnAddRemove = false
+
+  // 自动清除：新绘图指令前先清空画布（除非已包含 clear 操作）
+  const hasClear = commands.some(c => c.action === 'canvas' && c.target === 'clear')
+  const hasDraw = commands.some(c => c.action === 'draw')
+  if (options?.autoClear && hasDraw && !hasClear) {
+    canvas.clear()
+    // 保持背景色一致
+    canvas.backgroundColor = (canvas.backgroundColor as string) ?? '#1a1a2e'
+  }
+
   const results: string[] = []
   for (const cmd of commands) {
     try {
@@ -45,6 +59,9 @@ export function executeCommands(
       console.error('[drawCommands] 指令执行异常:', msg, cmd)
     }
   }
+
+  canvas.renderOnAddRemove = prevRenderOnAddRemove
+  canvas.renderAll()
   return results
 }
 

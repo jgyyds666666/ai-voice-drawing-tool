@@ -16,6 +16,7 @@ function App() {
   // ---- 画布相关状态 ----
   const [pendingCommands, setPendingCommands] = useState<DrawingCommand[] | null>(null)
   const [canvasObjectCount, setCanvasObjectCount] = useState(0)
+  const [canvasCanUndo, setCanvasCanUndo] = useState(false)
   const canvasBgColor = '#1a1a2e'
   const lastTranscriptRef = useRef('')
 
@@ -66,14 +67,12 @@ function App() {
   const handleCommandsExecuted = useCallback((results: string[]) => {
     console.log('[App] 指令执行完成:', results)
     setPendingCommands(null)
+  }, [])
 
-    // 更新画布状态（从 DrawingCanvas 的 canvasState 获取不太方便，
-    // 用简单的计数方式）
-    setCanvasObjectCount(prev => {
-      // 检查是否有清空操作
-      const hasClear = results.some(r => r.includes('清空'))
-      return hasClear ? 0 : prev + results.length
-    })
+  // ---- 画布状态同步回调（来自 DrawingCanvas 的实时状态） ----
+  const handleCanvasStateChange = useCallback((objectCount: number, canUndo: boolean) => {
+    setCanvasObjectCount(objectCount)
+    setCanvasCanUndo(canUndo)
   }, [])
 
   return (
@@ -88,7 +87,7 @@ function App() {
       <StatusBar
         canvasState={{
           objectCount: canvasObjectCount,
-          canUndo: canvasObjectCount > 0,
+          canUndo: canvasCanUndo,
           backgroundColor: canvasBgColor,
         }}
         error={speech.error ?? parserState.lastResult?.message ?? null}
@@ -100,6 +99,7 @@ function App() {
           <DrawingCanvas
             pendingCommands={pendingCommands}
             onCommandsExecuted={handleCommandsExecuted}
+            onCanvasStateChange={handleCanvasStateChange}
           />
         </div>
 

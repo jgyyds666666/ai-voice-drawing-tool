@@ -95,14 +95,17 @@ export function useCanvas() {
     }
   }, [updateState])
 
-  /** 执行一组绘图指令 */
-  const execCommands = useCallback(async (commands: DrawingCommand[]): Promise<string[]> => {
+  /** 执行一组绘图指令（支持自动清除 + 批量渲染优化） */
+  const execCommands = useCallback(async (
+    commands: DrawingCommand[],
+    opts?: { autoClear?: boolean }
+  ): Promise<string[]> => {
     const canvas = fabricRef.current
     const fabric = fabricApiRef.current
     if (!canvas || !fabric) {
       return ['Canvas 尚未初始化']
     }
-    const results = executeCommands(canvas, commands, fabric)
+    const results = executeCommands(canvas, commands, fabric, { autoClear: opts?.autoClear })
     updateState()
     return results
   }, [updateState])

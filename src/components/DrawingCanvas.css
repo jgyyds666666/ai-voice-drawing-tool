@@ -82,6 +82,48 @@
   50% { opacity: 0.3; }
 }
 
+/* ---- 执行中动画覆盖层 ---- */
+.canvas-executing-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: rgba(10, 10, 26, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 10;
+  animation: fadeIn 0.15s ease-out;
+  pointer-events: none;
+}
+
+.executing-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(108, 124, 255, 0.15);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.canvas-executing-overlay span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.03em;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 /* ---- 小屏适配 ---- */
 @media (max-height: 800px) {
   .drawing-canvas {
